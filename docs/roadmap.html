@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Adaptive Duel Arena — Development Roadmap</title>
+  <style>
+    :root {
+      --bg: #080d18;
+      --surface: #0f172a;
+      --surface-2: #162138;
+      --border: #233554;
+      --text: #e6eefb;
+      --muted: #93a7c8;
+      --cyan: #22d3ee;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+      --amber: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 20% 0%, #10203a 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+      padding: 40px 20px 64px;
+    }
+
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 36px;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .eyebrow {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      font-size: clamp(28px, 4vw, 40px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      margin-top: 6px;
+      max-width: 640px;
+      font-size: 15px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      color: var(--emerald);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .pill-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+    }
+
+    .section-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .section-title span {
+      width: 4px;
+      height: 18px;
+      border-radius: 2px;
+      background: var(--cyan);
+      display: inline-block;
+    }
+
+    .diagram-card {
+      background: linear-gradient(180deg, rgba(15, 23, 42, 0.95), rgba(11, 18, 33, 0.98));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 36px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .diagram-caption {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 12px;
+      text-align: center;
+    }
+
+    .svg-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-width: 760px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 18px;
+      margin-bottom: 36px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: #36507d;
+    }
+
+    .card.done {
+      border-color: rgba(34, 211, 238, 0.55);
+      background: linear-gradient(180deg, rgba(22, 33, 56, 0.95), rgba(15, 23, 42, 0.98));
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .phase-tag {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .badge.done {
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--emerald);
+      border: 1px solid rgba(52, 211, 153, 0.4);
+    }
+
+    .badge.planned {
+      background: rgba(147, 167, 200, 0.12);
+      color: var(--muted);
+      border: 1px solid rgba(147, 167, 200, 0.25);
+    }
+
+    .card h3 {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .card ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .card ul li::before {
+      content: "▸";
+      color: var(--cyan);
+      margin-right: 8px;
+      font-weight: 700;
+    }
+
+    .controls-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+    }
+
+    .info-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+
+    .info-box h4 {
+      font-size: 14px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      margin-bottom: 10px;
+    }
+
+    .kbd-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    kbd {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 2px 7px;
+      font-family: Consolas, monospace;
+      font-size: 12px;
+      color: var(--text);
+      margin-right: 4px;
+    }
+
+    code {
+      font-family: Consolas, monospace;
+      color: var(--cyan);
+      font-size: 13px;
+    }
+
+    footer {
+      margin-top: 40px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <div class="eyebrow">Unity 2D Top-Down • Portfolio Project</div>
+        <h1>Adaptive Duel Arena</h1>
+        <p class="subtitle">
+          A spacious cyber-arena boss dueler where every level expands the battlefield and teaches the AI to predict and counter your playstyle.
+        </p>
+      </div>
+      <div class="pill">
+        <span class="pill-dot"></span>
+        Phase 1 Complete
+      </div>
+    </header>
+
+    <!-- AI Learning Flow SVG Diagram -->
+    <div class="section-title"><span></span>Adaptive AI Learning Architecture</div>
+    <section class="diagram-card">
+      <div class="svg-wrap">
+        <svg viewBox="0 0 1040 270" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Adaptive AI Learning Flow Diagram">
+          <defs>
+            <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#22d3ee" />
+            </marker>
+            <marker id="arrow-violet" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" />
+            </marker>
+            <linearGradient id="node-grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#17243e" />
+              <stop offset="100%" stop-color="#0f172a" />
+            </linearGradient>
+          </defs>
+
+          <!-- Node 1: Player Actions -->
+          <rect x="20" y="42" width="210" height="122" rx="14" fill="url(#node-grad)" stroke="#22d3ee" stroke-width="2" />
+          <text x="125" y="72" text-anchor="middle" fill="#22d3ee" font-size="11" font-weight="700" letter-spacing="1.2">INPUT</text>
+          <text x="125" y="98" text-anchor="middle" fill="#e6eefb" font-size="16" font-weight="700">Player Actions</text>
+          <text x="125" y="122" text-anchor="middle" fill="#93a7c8" font-size="12">WASD / Mouse Aim</text>
+          <text x="125" y="142" text-anchor="middle" fill="#93a7c8" font-size="12">Fire Range • Space Dash</text>
+
+          <!-- Arrow 1 -> 2 -->
+          <line x1="230" y1="103" x2="278" y2="103" stroke="#22d3ee" stroke-width="2.5" marker-end="url(#arrow-cyan)" />
+
+          <!-- Node 2: Pattern Tracker -->
+          <rect x="286" y="42" width="218" height="122" rx="14" fill="url(#node-grad)" stroke="#34d399" stroke-width="2" />
+          <text x="395" y="72" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700" letter-spacing="1.2">REAL-TIME ANALYTICS</text>
+          <text x="395" y="98" text-anchor="middle" fill="#e6eefb" font-size="16" font-weight="700">Pattern Tracker</text>
+          <text x="395" y="122" text-anchor="middle" fill="#93a7c8" font-size="12">Dodge Bias (Left / Right %)</text>
+          <text x="395" y="142" text-anchor="middle" fill="#93a7c8" font-size="12">Range Habit (Far / Close %)</text>
+
+          <!-- Arrow 2 -> 3 -->
+          <line x1="504" y1="103" x2="552" y2="103" stroke="#22d3ee" stroke-width="2.5" marker-end="url(#arrow-cyan)" />
+
+          <!-- Node 3: AI Brain -->
+          <rect x="560" y="42" width="208" height="122" rx="14" fill="url(#node-grad)" stroke="#fb7185" stroke-width="2" />
+          <text x="664" y="72" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="700" letter-spacing="1.2">DECISION ENGINE</text>
+          <text x="664" y="98" text-anchor="middle" fill="#e6eefb" font-size="16" font-weight="700">AI Brain</text>
+          <text x="664" y="122" text-anchor="middle" fill="#93a7c8" font-size="12">Commits Memory Snapshot</text>
+          <text x="664" y="142" text-anchor="middle" fill="#93a7c8" font-size="12">Selects Counter Strategy</text>
+
+          <!-- Arrow 3 -> 4 -->
+          <line x1="768" y1="103" x2="816" y2="103" stroke="#22d3ee" stroke-width="2.5" marker-end="url(#arrow-cyan)" />
+
+          <!-- Node 4: Next Level Behavior -->
+          <rect x="824" y="42" width="196" height="122" rx="14" fill="url(#node-grad)" stroke="#a78bfa" stroke-width="2" />
+          <text x="922" y="72" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="700" letter-spacing="1.2">LEVEL 2+ EVOLUTION</text>
+          <text x="922" y="98" text-anchor="middle" fill="#e6eefb" font-size="16" font-weight="700">Next Level Behavior</text>
+          <text x="922" y="122" text-anchor="middle" fill="#93a7c8" font-size="12">Dodge-Lead Prediction</text>
+          <text x="922" y="142" text-anchor="middle" fill="#93a7c8" font-size="12">Gap-Close Rush / Kite</text>
+
+          <!-- Feedback loop arrow -->
+          <path d="M 922 164 L 922 224 L 125 224 L 125 172" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-violet)" />
+          <rect x="372" y="208" width="296" height="30" rx="15" fill="#0f172a" stroke="#36507d" stroke-width="1.2" />
+          <text x="520" y="227" text-anchor="middle" fill="#c4b5fd" font-size="12" font-weight="600">
+            Expanded Arena + Live "AI Memory" HUD Feedback
+          </text>
+        </svg>
+      </div>
+      <p class="diagram-caption">
+        Every completed stage commits a weighted memory snapshot (70% latest stage + 30% history) that drives the boss's next-level aiming and positioning.
+      </p>
+    </section>
+
+    <!-- Phase Cards -->
+    <div class="section-title"><span></span>Development Phases</div>
+    <section class="grid">
+      <article class="card done">
+        <div class="card-top">
+          <span class="phase-tag">Phase 1</span>
+          <span class="badge done">Completed</span>
+        </div>
+        <h3>Core Skeleton &amp; Adaptive Loop</h3>
+        <ul>
+          <li>Large procedural Cyber Arena that grows each level with cover pillars</li>
+          <li>Smooth bounded <code>CameraFollow</code> with gentle mouse look-ahead</li>
+          <li>8-direction <code>PlayerController</code>, ranged shot &amp; Spacebar dash</li>
+          <li><code>PlayerPatternTracker</code> &amp; evolving <code>AdaptiveAI</code> (Level 1–3+)</li>
+          <li>Top HUD with HP bars and live <strong>AI Memory</strong> panel</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-top">
+          <span class="phase-tag">Phase 2</span>
+          <span class="badge planned">Planned</span>
+        </div>
+        <h3>Combat Juice, VFX &amp; Audio</h3>
+        <ul>
+          <li>Hit-flash shaders, muzzle sparks, dash afterimages &amp; screen shake</li>
+          <li>Telegraphed boss attack indicators and impact particles</li>
+          <li>Synthesized sci-fi SFX &amp; dynamic arena music intensity</li>
+          <li>Custom high-detail sprite overrides in <code>Assets/Sprites/</code></li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-top">
+          <span class="phase-tag">Phase 3</span>
+          <span class="badge planned">Planned</span>
+        </div>
+        <h3>Deeper AI Memory &amp; Counters</h3>
+        <ul>
+          <li>Track cover-hugging frequency &amp; reload/cooldown timing habits</li>
+          <li>Destructible cover pillars and area-denial boss abilities</li>
+          <li>Post-match AI Report showing how the boss read your habits</li>
+          <li>Persistent JSON profile saving across play sessions</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-top">
+          <span class="phase-tag">Phase 4</span>
+          <span class="badge planned">Planned</span>
+        </div>
+        <h3>Polish &amp; Portfolio Release</h3>
+        <ul>
+          <li>Main menu, pause screen, and difficulty presets</li>
+          <li>Arena visual themes (Cyber Grid, Neon Forge, Obsidian Core)</li>
+          <li>WebGL / Windows build export for portfolio showcase</li>
+          <li>Gameplay trailer GIFs &amp; final architectural write-up</li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- Quick Reference Strip -->
+    <div class="section-title"><span></span>Quick Unity Wiring &amp; Controls</div>
+    <section class="controls-strip">
+      <div class="info-box">
+        <h4>Unity Scene Setup</h4>
+        <p style="font-size: 13.5px; color: var(--muted);">
+          Open any empty 2D scene, create an empty GameObject named <code>GameManager</code>, attach <code>DuelGameManager.cs</code>, and press <strong>Play</strong>. Arena, camera, player, AI boss, and HUD initialize automatically.
+        </p>
+      </div>
+      <div class="info-box">
+        <h4>Player Controls</h4>
+        <div class="kbd-row">
+          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+          <span><kbd>Mouse</kbd> Aim</span>
+          <span><kbd>LMB</kbd> Rapid Fire</span>
+          <span><kbd>Space</kbd> Dash</span>
+          <span><kbd>R</kbd> Restart</span>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Adaptive Duel Arena • Roadmap updated for Phase 1
+    </footer>
+  </div>
+</body>
+</html>

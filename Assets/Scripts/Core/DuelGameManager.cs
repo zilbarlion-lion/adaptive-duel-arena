@@ -1,0 +1,264 @@
+using System.Collections;
+using AdaptiveDuelArena.AI;
+using AdaptiveDuelArena.Arena;
+using AdaptiveDuelArena.Combat;
+using AdaptiveDuelArena.Player;
+using AdaptiveDuelArena.UI;
+using UnityEngine;
+
+namespace AdaptiveDuelArena.Core
+{
+    /// <summary>
+    /// Entry-point orchestrator for Adaptive Duel Arena.
+    /// Bootstraps the arena, camera, player, adaptive boss, pattern tracker, and HUD
+    /// so the game runs cleanly out-of-the-box from an empty 2D scene.
+    /// </summary>
+    public class DuelGameManager : MonoBehaviour
+    {
+        [Header("Progression")]
+        [SerializeField] private int startingLevel = 1;
+        [SerializeField] private float playerBaseHealth = 100f;
+        [SerializeField] private float aiBaseHealth = 100f;
+        [SerializeField] private float aiHealthPerLevel = 25f;
+        [SerializeField] private float levelTransitionDelay = 2.2f;
+
+        [Header("Camera")]
+        [SerializeField] private float cameraOrthoSize = 11f;
+
+        [Header("Scene References (Auto-Wired by SceneSetup)")]
+        [SerializeField] private ArenaGenerator arenaGenerator;
+        [SerializeField] private PlayerPatternTracker patternTracker;
+        [SerializeField] private DuelHUD duelHud;
+        [SerializeField] private CameraFollow cameraFollow;
+        [SerializeField] private PlayerController scenePlayer;
+        [SerializeField] private AdaptiveAI sceneAI;
+
+        [Header("Optional Prefab Overrides")]
+        [SerializeField] private GameObject playerPrefab;
+        [SerializeField] private GameObject aiPrefab;
+
+        private ArenaGenerator _arenaGenerator;
+        private PlayerPatternTracker _patternTracker;
+        private DuelHUD _hud;
+        private Camera _mainCamera;
+        private CameraFollow _cameraFollow;
+
+        private PlayerController _player;
+        private Health _playerHealth;
+        private AdaptiveAI _ai;
+        private Health _aiHealth;
+
+        private int _currentLevel;
+        private bool _isTransitioning;
+        private bool _isGameOver;
+
+        private void Start()
+        {
+            BootstrapSystems();
+            StartLevel(Mathf.Max(1, startingLevel), resetMemory: true);
+        }
+
+        private void Update()
+        {
+            if (_isGameOver && Input.GetKeyDown(KeyCode.R))
+            {
+                StartLevel(1, resetMemory: true);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_playerHealth != null) _playerHealth.OnDied -= HandlePlayerDied;
+            if (_aiHealth != null) _aiHealth.OnDied -= HandleAIDied;
+        }
+
+        // Ensures all core systems exist, reusing pre-wired scene references when available.
+        private void BootstrapSystems()
+        {
+            SetupCamera();
+
+            _arenaGenerator = arenaGenerator != null ? arenaGenerator : GetComponent<ArenaGenerator>();
+            if (_arenaGenerator == null) _arenaGenerator = gameObject.AddComponent<ArenaGenerator>();
+
+            _patternTracker = patternTracker != null ? patternTracker : GetComponent<PlayerPatternTracker>();
+            if (_patternTracker == null) _patternTracker = gameObject.AddComponent<PlayerPatternTracker>();
+
+            _hud = duelHud != null ? duelHud : GetComponent<DuelHUD>();
+            if (_hud == null) _hud = gameObject.AddComponent<DuelHUD>();
+
+            SpawnCombatants();
+            _hud.Initialize(_player, _playerHealth, _aiHealth, _patternTracker, _ai);
+        }
+
+        private void SetupCamera()
+        {
+            _cameraFollow = cameraFollow;
+            _mainCamera = _cameraFollow != null ? _cameraFollow.GetComponent<Camera>() : Camera.main;
+            if (_mainCamera == null)
+            {
+                GameObject camObj = new GameObject("Main Camera");
+                camObj.tag = "MainCamera";
+                _mainCamera = camObj.AddComponent<Camera>();
+                camObj.AddComponent<AudioListener>();
+            }
+
+            _mainCamera.orthographic = true;
+            _mainCamera.orthographicSize = cameraOrthoSize;
+            _mainCamera.backgroundColor = new Color(0.03f, 0.05f, 0.09f, 1f);
+            _mainCamera.transform.position = new Vector3(0f, 0f, -10f);
+
+            if (_cameraFollow == null) _cameraFollow = _mainCamera.GetComponent<CameraFollow>();
+            if (_cameraFollow == null) _cameraFollow = _mainCamera.gameObject.AddComponent<CameraFollow>();
+        }
+
+        private void SpawnCombatants()
+        {
+            // Reuse scene Player wired by SceneSetup, or instantiate/create procedurally.
+            GameObject playerObj = scenePlayer != null
+                ? scenePlayer.gameObject
+                : (playerPrefab != null
+                    ? Instantiate(playerPrefab)
+                    : CreateProceduralDuelist(
+                        "Player",
+                        new Color(0.11f, 0.34f, 0.48f, 1f),
+                        new Color(0.18f, 0.90f, 1f, 1f),
+                        isBoss: false,
+                        scale: 1.0f,
+                        colliderRadius: 0.52f
+                    ));
+
+            _playerHealth = EnsureComponent<Health>(playerObj);
+            _player = EnsureComponent<PlayerController>(playerObj);
+            _player.Initialize(_mainCamera, _patternTracker);
+            _playerHealth.OnDied += HandlePlayerDied;
+
+            // Reuse scene AI wired by SceneSetup, or instantiate/create procedurally.
+            GameObject aiObj = sceneAI != null
+                ? sceneAI.gameObject
+                : (aiPrefab != null
+                    ? Instantiate(aiPrefab)
+                    : CreateProceduralDuelist(
+                        "AdaptiveAI_Boss",
+                        new Color(0.38f, 0.11f, 0.20f, 1f),
+                        new Color(1f, 0.30f, 0.44f, 1f),
+                        isBoss: true,
+                        scale: 1.25f,
+                        colliderRadius: 0.62f
+                    ));
+
+            _aiHealth = EnsureComponent<Health>(aiObj);
+            _ai = EnsureComponent<AdaptiveAI>(aiObj);
+            _aiHealth.OnDied += HandleAIDied;
+        }
+
+        private GameObject CreateProceduralDuelist(
+            string objName,
+            Color primary,
+            Color accent,
+            bool isBoss,
+            float scale,
+            float colliderRadius)
+        {
+            GameObject go = new GameObject(objName);
+            go.transform.localScale = Vector3.one * scale;
+
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = ProceduralSpriteFactory.CreateDuelistSprite(primary, accent, isBoss);
+            sr.sortingOrder = 5;
+
+            Rigidbody2D rb = go.AddComponent<Rigidbody2D>();
+            rb.gravityScale = 0f;
+            rb.freezeRotation = true;
+
+            CircleCollider2D col = go.AddComponent<CircleCollider2D>();
+            col.radius = colliderRadius;
+
+            return go;
+        }
+
+        private void StartLevel(int level, bool resetMemory)
+        {
+            _currentLevel = level;
+            _isTransitioning = false;
+            _isGameOver = false;
+
+            ClearActiveProjectiles();
+            _arenaGenerator.BuildArena(_currentLevel);
+
+            // Reset combatants to opposite sides of the expanded arena.
+            _player.transform.position = _arenaGenerator.PlayerSpawnPoint;
+            _ai.transform.position = _arenaGenerator.AISpawnPoint;
+
+            _playerHealth.ResetHealth(playerBaseHealth);
+            float scaledAiHp = aiBaseHealth + (_currentLevel - 1) * aiHealthPerLevel;
+            _aiHealth.ResetHealth(scaledAiHp);
+
+            // Bind camera bounds and follow target.
+            _cameraFollow.SetArenaBounds(_arenaGenerator.ArenaBounds);
+            _cameraFollow.SetTarget(_player.transform);
+
+            // Start fresh observation for this level while handing prior committed memory to the AI.
+            _patternTracker.BeginLevel(_player.transform, _ai.transform, resetCommittedMemory: resetMemory);
+            _ai.ConfigureForLevel(_currentLevel, _patternTracker.CommittedMemory, _player);
+
+            _player.SetInputEnabled(true);
+            _ai.SetCombatActive(true);
+
+            _hud.HideBanner();
+            _hud.SetLevelInfo(_currentLevel, _arenaGenerator.ArenaSize);
+        }
+
+        private void HandleAIDied()
+        {
+            if (_isTransitioning || _isGameOver) return;
+            _isTransitioning = true;
+
+            _player.SetInputEnabled(false);
+            _ai.SetCombatActive(false);
+
+            // Lock in what the AI learned during this stage before loading the next level.
+            PlayerPatternSnapshot learned = _patternTracker.CommitLevelMemory();
+            _hud.ShowBanner(
+                $"LEVEL {_currentLevel} CLEARED!\nAI ADAPTING: {learned.FormatMemorySummary()}"
+            );
+
+            StartCoroutine(AdvanceLevelAfterDelay());
+        }
+
+        private void HandlePlayerDied()
+        {
+            if (_isTransitioning || _isGameOver) return;
+            _isGameOver = true;
+
+            _player.SetInputEnabled(false);
+            _ai.SetCombatActive(false);
+
+            _hud.ShowBanner($"DEFEATED ON LEVEL {_currentLevel}\nPress [R] to Restart");
+        }
+
+        private IEnumerator AdvanceLevelAfterDelay()
+        {
+            yield return new WaitForSeconds(levelTransitionDelay);
+            StartLevel(_currentLevel + 1, resetMemory: false);
+        }
+
+        private static void ClearActiveProjectiles()
+        {
+#if UNITY_2022_2_OR_NEWER
+            Projectile[] projectiles = Object.FindObjectsByType<Projectile>(FindObjectsSortMode.None);
+#else
+            Projectile[] projectiles = Object.FindObjectsOfType<Projectile>();
+#endif
+            for (int i = 0; i < projectiles.Length; i++)
+            {
+                Destroy(projectiles[i].gameObject);
+            }
+        }
+
+        private static T EnsureComponent<T>(GameObject target) where T : Component
+        {
+            T comp = target.GetComponent<T>();
+            return comp != null ? comp : target.AddComponent<T>();
+        }
+    }
+}

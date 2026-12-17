@@ -289,7 +289,9 @@ namespace AdaptiveDuelArena.Core
 
         private static void ClearActiveProjectiles()
         {
-#if UNITY_2022_2_OR_NEWER
+#if UNITY_6000_3_OR_NEWER
+            Projectile[] projectiles = Object.FindObjectsByType<Projectile>();
+#elif UNITY_2022_2_OR_NEWER
             Projectile[] projectiles = Object.FindObjectsByType<Projectile>(FindObjectsSortMode.None);
 #else
             Projectile[] projectiles = Object.FindObjectsOfType<Projectile>();

@@ -1,3 +1,4 @@
+using AdaptiveDuelArena.Core;
 using UnityEngine;
 
 namespace AdaptiveDuelArena.Arena
@@ -20,6 +21,9 @@ namespace AdaptiveDuelArena.Arena
         private Rect _arenaBounds;
         private bool _hasBounds;
         private Vector3 _velocity;
+        private float _shakeTimer;
+        private float _shakeDuration;
+        private float _shakeIntensity;
 
         private void Awake()
         {
@@ -44,6 +48,17 @@ namespace AdaptiveDuelArena.Arena
             _hasBounds = true;
         }
 
+        // Triggers a subtle, decaying screen shake on combat hits.
+        public void TriggerShake(float intensity = 0.22f, float duration = 0.14f)
+        {
+            if (intensity >= _shakeIntensity || _shakeTimer <= 0f)
+            {
+                _shakeIntensity = intensity;
+                _shakeDuration = Mathf.Max(0.05f, duration);
+                _shakeTimer = _shakeDuration;
+            }
+        }
+
         private void LateUpdate()
         {
             if (target == null) return;
@@ -52,7 +67,18 @@ namespace AdaptiveDuelArena.Arena
             desired += ComputeMouseLookAhead();
             desired = ClampToBounds(desired);
 
-            transform.position = Vector3.SmoothDamp(transform.position, desired, ref _velocity, smoothTime);
+            Vector3 smoothed = Vector3.SmoothDamp(transform.position, desired, ref _velocity, smoothTime);
+            transform.position = smoothed + ComputeShakeOffset();
+        }
+
+        private Vector3 ComputeShakeOffset()
+        {
+            if (_shakeTimer <= 0f) return Vector3.zero;
+
+            _shakeTimer = Mathf.Max(0f, _shakeTimer - Time.deltaTime);
+            float strength = (_shakeTimer / Mathf.Max(0.01f, _shakeDuration)) * _shakeIntensity;
+            Vector2 jitter = Random.insideUnitCircle * strength;
+            return new Vector3(jitter.x, jitter.y, 0f);
         }
 
         // Subtle aim look-ahead makes scanning a large arena feel natural.
@@ -60,7 +86,8 @@ namespace AdaptiveDuelArena.Arena
         {
             if (_camera == null || mouseLookAheadStrength <= 0f) return Vector3.zero;
 
-            Vector3 mouseWorld = _camera.ScreenToWorldPoint(Input.mousePosition);
+            Vector2 mouseScreen = InputBridge.GetMouseScreenPosition();
+            Vector3 mouseWorld = _camera.ScreenToWorldPoint(new Vector3(mouseScreen.x, mouseScreen.y, Mathf.Abs(transform.position.z)));
             Vector2 offset = (Vector2)(mouseWorld - target.position) * mouseLookAheadStrength;
             if (offset.magnitude > maxLookAheadDistance)
             {

@@ -1,5 +1,6 @@
 using AdaptiveDuelArena.Combat;
 using AdaptiveDuelArena.Player;
+using AdaptiveDuelArena.PowerUps;
 using UnityEngine;
 
 namespace AdaptiveDuelArena.AI
@@ -24,8 +25,15 @@ namespace AdaptiveDuelArena.AI
         [SerializeField] private float obstacleLookAhead = 2.4f;
         [SerializeField] private float avoidanceRadius = 0.65f;
 
+        [Header("Power-Up Awareness")]
+        [SerializeField] private float positiveSeekRange = 20f;
+        [SerializeField] private float trapAvoidRadius = 5.2f;
+
         private Rigidbody2D _rb;
         private Health _health;
+        private CombatStatusEffects _statusEffects;
+        private CombatStatusEffects _playerStatusEffects;
+        private PowerUpSpawner _powerUpSpawner;
         private Transform _playerTransform;
         private PlayerController _playerController;
 
@@ -56,6 +64,7 @@ namespace AdaptiveDuelArena.AI
         {
             _rb = GetComponent<Rigidbody2D>();
             _health = GetComponent<Health>();
+            _statusEffects = GetComponent<CombatStatusEffects>();
 
             _rb.gravityScale = 0f;
             _rb.freezeRotation = true;
@@ -65,12 +74,19 @@ namespace AdaptiveDuelArena.AI
         }
 
         // Configures AI behavior for the target level using accumulated player memory.
-        public void ConfigureForLevel(int level, PlayerPatternSnapshot previousMemory, PlayerController player)
+        public void ConfigureForLevel(
+            int level,
+            PlayerPatternSnapshot previousMemory,
+            PlayerController player,
+            PowerUpSpawner powerUpSpawner = null)
         {
             _currentLevel = Mathf.Max(1, level);
             _memory = previousMemory;
             _playerController = player;
             _playerTransform = player != null ? player.transform : null;
+            _playerStatusEffects = player != null ? player.GetComponent<CombatStatusEffects>() : null;
+            _powerUpSpawner = powerUpSpawner;
+            if (_statusEffects == null) _statusEffects = GetComponent<CombatStatusEffects>();
 
             _fireTimer = 0.9f;
             _strafeSwitchTimer = 1.8f;
@@ -107,15 +123,17 @@ namespace AdaptiveDuelArena.AI
                 return;
             }
 
-            float levelFactor = Mathf.Min(_currentLevel - 1, 4);
-            _effectiveSpeed = baseMoveSpeed + 0.75f * levelFactor;
-            _effectiveFireCooldown = Mathf.Max(0.42f, baseFireCooldown - 0.12f * levelFactor);
+            // Progressive scaling across Levels 2-5 and continuing smoothly through infinite loop Levels 6+.
+            float earlySteps = Mathf.Min(_currentLevel - 1, 4);
+            float loopSteps = Mathf.Max(0, _currentLevel - 5);
+            _effectiveSpeed = Mathf.Min(12.6f, baseMoveSpeed + 0.65f * earlySteps + 0.25f * loopSteps);
+            _effectiveFireCooldown = Mathf.Max(0.30f, baseFireCooldown - 0.11f * earlySteps - 0.025f * loopSteps);
 
             // Enable velocity prediction + directional dodge trap from Level 2 onward.
-            _predictionWeight = Mathf.Clamp(0.55f + 0.15f * (levelFactor - 1f), 0.55f, 0.95f);
+            _predictionWeight = Mathf.Clamp(0.55f + 0.12f * earlySteps + 0.03f * loopSteps, 0.55f, 0.98f);
             float biasStrength = Mathf.Abs(_memory.dodgeLeftPercent - 50f) / 50f;
             _dodgeBiasLeadDistance = _memory.DominantDodgeSign != 0
-                ? (1.6f + 0.55f * levelFactor) * Mathf.Clamp01(biasStrength * 1.8f)
+                ? Mathf.Min(4.2f, (1.6f + 0.45f * earlySteps + 0.15f * loopSteps) * Mathf.Clamp01(biasStrength * 1.8f))
                 : 0f;
 
             // Counter the player's range habit.
@@ -213,9 +231,36 @@ namespace AdaptiveDuelArena.AI
             Vector2 lateral = new Vector2(-forward.y, forward.x) * _strafeSign;
 
             Vector2 moveDir;
-            float speed = _effectiveSpeed;
+            float speedMult = _statusEffects != null ? _statusEffects.SpeedMultiplier : 1f;
+            float speed = _effectiveSpeed * speedMult;
 
-            if (_lungeTimer > 0f)
+            // Check active power-up on the arena floor: seek positive buffs, actively avoid negative traps.
+            PowerUpItem activeItem = _powerUpSpawner != null ? _powerUpSpawner.ActivePowerUp : null;
+            bool seekingPowerUp = false;
+            Vector2 powerUpGoalDir = Vector2.zero;
+
+            if (activeItem != null && activeItem.IsPositive)
+            {
+                Vector2 toItem = (Vector2)activeItem.transform.position - (Vector2)transform.position;
+                float itemDist = toItem.magnitude;
+                bool lowHpHeal = activeItem.Type == PowerUpType.ExtraHealth
+                    && _health != null
+                    && _health.CurrentHealth < _health.MaxHealth * 0.72f;
+
+                float effectiveSeekRange = positiveSeekRange + (_currentLevel - 1) * 2.2f;
+                if (itemDist > 0.35f && (lowHpHeal || itemDist <= effectiveSeekRange))
+                {
+                    seekingPowerUp = true;
+                    powerUpGoalDir = toItem / itemDist;
+                }
+            }
+
+            if (seekingPowerUp)
+            {
+                moveDir = (powerUpGoalDir * 0.92f + lateral * 0.22f).normalized;
+                speed *= 1.12f;
+            }
+            else if (_lungeTimer > 0f)
             {
                 _lungeTimer -= Time.fixedDeltaTime;
                 moveDir = (forward * 0.9f + lateral * 0.35f).normalized;
@@ -234,6 +279,18 @@ namespace AdaptiveDuelArena.AI
             else
             {
                 moveDir = lateral;
+            }
+
+            // Repel strongly away from any active negative trap so the AI dodges hazards.
+            if (activeItem != null && !activeItem.IsPositive)
+            {
+                Vector2 awayFromTrap = (Vector2)transform.position - (Vector2)activeItem.transform.position;
+                float trapDist = awayFromTrap.magnitude;
+                if (trapDist < trapAvoidRadius && trapDist > 0.01f)
+                {
+                    float repelWeight = Mathf.Lerp(2.4f, 0.6f, trapDist / trapAvoidRadius);
+                    moveDir = (moveDir + (awayFromTrap / trapDist) * repelWeight).normalized;
+                }
             }
 
             moveDir = ApplyObstacleAvoidance(moveDir);
@@ -270,9 +327,21 @@ namespace AdaptiveDuelArena.AI
         }
 
         // Level 1 fires straight at player; Level 2+ predicts velocity + favored dodge direction.
+        // If the player's Clone decoy is closer, the AI may shift focus to shoot it down.
         private Vector2 ComputeAimDirection()
         {
             Vector2 aiPos = transform.position;
+            CloneUnit playerClone = _playerStatusEffects != null ? _playerStatusEffects.ActiveClone : null;
+            if (playerClone != null)
+            {
+                float distToPlayer = Vector2.Distance(aiPos, _playerTransform.position);
+                float distToClone = Vector2.Distance(aiPos, playerClone.transform.position);
+                if (distToClone < distToPlayer * 0.92f)
+                {
+                    return ((Vector2)playerClone.transform.position - aiPos).normalized;
+                }
+            }
+
             Vector2 playerPos = _playerTransform.position;
 
             if (_currentLevel == 1 || _predictionWeight <= 0f)
@@ -321,6 +390,9 @@ namespace AdaptiveDuelArena.AI
 
         private void SpawnBossProjectile(Vector2 dir, float speed)
         {
+            float damageMult = _statusEffects != null ? _statusEffects.DamageMultiplier : 1f;
+            bool isBoosted = damageMult > 1.01f;
+
             Vector3 spawnPos = transform.position + (Vector3)(dir * muzzleOffset);
             GameObject bolt = new GameObject("AIProjectile");
             bolt.transform.position = spawnPos;
@@ -329,11 +401,12 @@ namespace AdaptiveDuelArena.AI
             proj.Initialize(
                 dir,
                 speed,
-                projectileDamage,
+                projectileDamage * damageMult,
                 2.8f,
                 gameObject,
-                new Color(1f, 0.9f, 0.78f, 1f),
-                new Color(1f, 0.28f, 0.42f, 1f)
+                isBoosted ? new Color(1f, 0.98f, 0.76f, 1f) : new Color(1f, 0.9f, 0.78f, 1f),
+                isBoosted ? new Color(1f, 0.76f, 0.14f, 1f) : new Color(1f, 0.28f, 0.42f, 1f),
+                teamId: 1
             );
         }
 

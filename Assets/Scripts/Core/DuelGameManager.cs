@@ -3,6 +3,7 @@ using AdaptiveDuelArena.AI;
 using AdaptiveDuelArena.Arena;
 using AdaptiveDuelArena.Combat;
 using AdaptiveDuelArena.Player;
+using AdaptiveDuelArena.PowerUps;
 using AdaptiveDuelArena.UI;
 using UnityEngine;
 
@@ -28,6 +29,7 @@ namespace AdaptiveDuelArena.Core
         [Header("Scene References (Auto-Wired by SceneSetup)")]
         [SerializeField] private ArenaGenerator arenaGenerator;
         [SerializeField] private PlayerPatternTracker patternTracker;
+        [SerializeField] private PowerUpSpawner powerUpSpawner;
         [SerializeField] private DuelHUD duelHud;
         [SerializeField] private CameraFollow cameraFollow;
         [SerializeField] private PlayerController scenePlayer;
@@ -39,14 +41,17 @@ namespace AdaptiveDuelArena.Core
 
         private ArenaGenerator _arenaGenerator;
         private PlayerPatternTracker _patternTracker;
+        private PowerUpSpawner _powerUpSpawner;
         private DuelHUD _hud;
         private Camera _mainCamera;
         private CameraFollow _cameraFollow;
 
         private PlayerController _player;
         private Health _playerHealth;
+        private CombatStatusEffects _playerStatus;
         private AdaptiveAI _ai;
         private Health _aiHealth;
+        private CombatStatusEffects _aiStatus;
 
         private int _currentLevel;
         private bool _isTransitioning;
@@ -60,7 +65,7 @@ namespace AdaptiveDuelArena.Core
 
         private void Update()
         {
-            if (_isGameOver && Input.GetKeyDown(KeyCode.R))
+            if (_isGameOver && InputBridge.WasRestartPressedThisFrame())
             {
                 StartLevel(1, resetMemory: true);
             }
@@ -68,8 +73,16 @@ namespace AdaptiveDuelArena.Core
 
         private void OnDestroy()
         {
-            if (_playerHealth != null) _playerHealth.OnDied -= HandlePlayerDied;
-            if (_aiHealth != null) _aiHealth.OnDied -= HandleAIDied;
+            if (_playerHealth != null)
+            {
+                _playerHealth.OnDied -= HandlePlayerDied;
+                _playerHealth.OnDamaged -= HandlePlayerDamaged;
+            }
+            if (_aiHealth != null)
+            {
+                _aiHealth.OnDied -= HandleAIDied;
+                _aiHealth.OnDamaged -= HandleAIDamaged;
+            }
         }
 
         // Ensures all core systems exist, reusing pre-wired scene references when available.
@@ -83,11 +96,15 @@ namespace AdaptiveDuelArena.Core
             _patternTracker = patternTracker != null ? patternTracker : GetComponent<PlayerPatternTracker>();
             if (_patternTracker == null) _patternTracker = gameObject.AddComponent<PlayerPatternTracker>();
 
+            _powerUpSpawner = powerUpSpawner != null ? powerUpSpawner : GetComponent<PowerUpSpawner>();
+            if (_powerUpSpawner == null) _powerUpSpawner = gameObject.AddComponent<PowerUpSpawner>();
+
             _hud = duelHud != null ? duelHud : GetComponent<DuelHUD>();
             if (_hud == null) _hud = gameObject.AddComponent<DuelHUD>();
 
             SpawnCombatants();
-            _hud.Initialize(_player, _playerHealth, _aiHealth, _patternTracker, _ai);
+            _powerUpSpawner.Initialize(_arenaGenerator, _player.transform, _ai.transform);
+            _hud.Initialize(_player, _playerHealth, _aiHealth, _patternTracker, _ai, _playerStatus, _aiStatus);
         }
 
         private void SetupCamera()
@@ -128,9 +145,12 @@ namespace AdaptiveDuelArena.Core
                     ));
 
             _playerHealth = EnsureComponent<Health>(playerObj);
+            EnsureComponent<HitFlash>(playerObj);
+            _playerStatus = EnsureComponent<CombatStatusEffects>(playerObj);
             _player = EnsureComponent<PlayerController>(playerObj);
             _player.Initialize(_mainCamera, _patternTracker);
             _playerHealth.OnDied += HandlePlayerDied;
+            _playerHealth.OnDamaged += HandlePlayerDamaged;
 
             // Reuse scene AI wired by SceneSetup, or instantiate/create procedurally.
             GameObject aiObj = sceneAI != null
@@ -147,8 +167,14 @@ namespace AdaptiveDuelArena.Core
                     ));
 
             _aiHealth = EnsureComponent<Health>(aiObj);
+            EnsureComponent<HitFlash>(aiObj);
+            _aiStatus = EnsureComponent<CombatStatusEffects>(aiObj);
             _ai = EnsureComponent<AdaptiveAI>(aiObj);
             _aiHealth.OnDied += HandleAIDied;
+            _aiHealth.OnDamaged += HandleAIDamaged;
+
+            _playerStatus.Configure(_ai.transform, teamId: 0, isBoss: false);
+            _aiStatus.Configure(_player.transform, teamId: 1, isBoss: true);
         }
 
         private GameObject CreateProceduralDuelist(
@@ -183,6 +209,8 @@ namespace AdaptiveDuelArena.Core
             _isGameOver = false;
 
             ClearActiveProjectiles();
+            _playerStatus?.ClearAllEffects();
+            _aiStatus?.ClearAllEffects();
             _arenaGenerator.BuildArena(_currentLevel);
 
             // Reset combatants to opposite sides of the expanded arena.
@@ -199,13 +227,24 @@ namespace AdaptiveDuelArena.Core
 
             // Start fresh observation for this level while handing prior committed memory to the AI.
             _patternTracker.BeginLevel(_player.transform, _ai.transform, resetCommittedMemory: resetMemory);
-            _ai.ConfigureForLevel(_currentLevel, _patternTracker.CommittedMemory, _player);
+            _ai.ConfigureForLevel(_currentLevel, _patternTracker.CommittedMemory, _player, _powerUpSpawner);
+            _powerUpSpawner.BeginLevel();
 
             _player.SetInputEnabled(true);
             _ai.SetCombatActive(true);
 
             _hud.HideBanner();
-            _hud.SetLevelInfo(_currentLevel, _arenaGenerator.ArenaSize);
+            _hud.SetLevelInfo(_currentLevel, _arenaGenerator.ArenaSize, _arenaGenerator.CurrentArenaName);
+        }
+
+        private void HandlePlayerDamaged(float _)
+        {
+            _cameraFollow?.TriggerShake(intensity: 0.24f, duration: 0.13f);
+        }
+
+        private void HandleAIDamaged(float _)
+        {
+            _cameraFollow?.TriggerShake(intensity: 0.11f, duration: 0.08f);
         }
 
         private void HandleAIDied()
@@ -215,6 +254,9 @@ namespace AdaptiveDuelArena.Core
 
             _player.SetInputEnabled(false);
             _ai.SetCombatActive(false);
+            _powerUpSpawner?.StopSpawning();
+            _playerStatus?.ClearAllEffects();
+            _aiStatus?.ClearAllEffects();
 
             // Lock in what the AI learned during this stage before loading the next level.
             PlayerPatternSnapshot learned = _patternTracker.CommitLevelMemory();
@@ -232,6 +274,9 @@ namespace AdaptiveDuelArena.Core
 
             _player.SetInputEnabled(false);
             _ai.SetCombatActive(false);
+            _powerUpSpawner?.StopSpawning();
+            _playerStatus?.ClearAllEffects();
+            _aiStatus?.ClearAllEffects();
 
             _hud.ShowBanner($"DEFEATED ON LEVEL {_currentLevel}\nPress [R] to Restart");
         }

@@ -1,32 +1,33 @@
 # Adaptive Duel Arena — Portfolio Case Study
 
 ## 1. Project Concept
-**Adaptive Duel Arena** is a 2D Top-Down tactical arena dueler built in **Unity (C#)**. Rather than relying on scripted boss phases, the opponent observes *how* the player fights during each stage—measuring directional dodge tendencies and preferred engagement range—and adapts its combat strategy in every subsequent, expanding arena.
+**Adaptive Duel Arena** is a 2D Top-Down tactical arena dueler built in **Unity 6 (URP 2D, C#)**. Rather than relying on scripted boss phases, the opponent observes *how* the player fights during each stage—measuring directional dodge tendencies and preferred engagement range—and adapts its combat strategy across 5 handcrafted arenas that cycle infinitely with escalating AI intelligence and tactical power-up contests.
 
 - **Genre:** 2D Top-Down Tactical Action / Boss Duel
-- **Engine & Language:** Unity 2D, C#
-- **Visual Direction:** Clean Cyber/Sci-Fi Arena (procedural tiled slate grid, beveled cover blocks, cyan/crimson combat readability)
-- **Current Milestone:** Phase 1 — Core Skeleton, Expanding Arena & Adaptive AI Loop
+- **Engine & Language:** Unity 6 (URP 2D, New Input System), C#
+- **Visual Direction:** Clean Cyber/Sci-Fi Arenas with per-map color palettes, procedural sprite badges, hit-flash, screen shake, and burst VFX
+- **Current Milestone:** Phase 2 — Power-Ups, Clone Decoys, Traps, 5 Cycling Arenas & Game Feel
 
 ---
 
 ## 2. System Architecture
-The codebase is split into modular namespaces under `Assets/Scripts/` with clear single responsibilities and event-driven communication:
+The codebase is split into modular namespaces under `Assets/Scripts/` with zero mutable static state (`UAL0010`/`UAL0013` clean):
 
 | Module | Script(s) | Responsibility |
 | :--- | :--- | :--- |
-| **Arena** | `ArenaGenerator.cs`, `CameraFollow.cs`, `ProceduralSpriteFactory.cs` | Generates expanding textured arenas (`36×36` → `46×46` → `56×56+`), symmetric cover pillars, procedural 9-sliced sprites, and bounded `SmoothDamp` camera tracking. |
-| **Combat** | `Health.cs`, `Projectile.cs` | Shared event-driven HP system (`OnHealthChanged`, `OnDied`) and owner-aware 2D energy projectiles. |
-| **Player** | `PlayerController.cs` | Smooth 8-directional movement (`WASD`/Arrows), mouse-aim rotation, rapid ranged fire (`LMB`), and a cooldown-gated dash (`Space`) with brief i-frames. |
-| **AI** | `PlayerPatternTracker.cs`, `AdaptiveAI.cs` | Real-time behavioral profiling (`PlayerPatternSnapshot`) and multi-level adaptive boss brain (direct fire in Level 1 → predictive lead, dodge trapping, and rush/kite counters in Level 2+). |
-| **UI** | `DuelHUD.cs` | Minimal top HUD displaying current level, HP bars, dash readiness, and a live **AI Memory** box (`Dodge Bias: Left 68% \| Range: Far`). |
-| **Core** | `DuelGameManager.cs` | Zero-setup scene bootstrapper and level progression loop that transfers learned AI memory across stages. |
+| **Arena** | `ArenaGenerator.cs`, `CameraFollow.cs`, `ProceduralSpriteFactory.cs` | 5 handcrafted arena layouts (*Cyber Nexus, Twin Corridors, Neon Citadel, Split Foundry, Sovereign Sanctum*) with unique palettes/lighting, infinite Level 6+ palette-shifted looping, clear-point spawn queries, and bounded `SmoothDamp` camera + screen shake. |
+| **PowerUps** | `PowerUpType.cs`, `PowerUpItem.cs`, `PowerUpSpawner.cs`, `CombatStatusEffects.cs`, `CloneUnit.cs` | Single-slot randomized power-up spawner (8–15s cooldown, 10s map lifetime) supporting positive buffs (**Clone Decoy**, **Extra Health**, **Double Damage x2**, **Speed Boost**, **Energy Shield**) and warning traps (**Reverse Controls**, **Slow Trap**, **Self-Damage**). |
+| **Combat** | `Health.cs`, `Projectile.cs`, `CombatEffects.cs` | Event-driven HP/Shield/Heal system, team-aware projectiles (zero friendly fire with Clones), `HitFlash` feedback, and lightweight procedural `SimpleVfxBurst` rings/sparks. |
+| **Player** | `PlayerController.cs` | 8-directional movement via Unity 6 Input System (`InputBridge`), mouse aim, rapid fire (with 2× damage tint), Spacebar dash, and full status effect integration. |
+| **AI** | `PlayerPatternTracker.cs`, `AdaptiveAI.cs` | Real-time behavioral profiling + multi-level adaptive boss that actively seeks positive power-ups, avoids negative traps, reacts to Player Clones, and scales infinitely past Level 6+. |
+| **UI** | `DuelHUD.cs` | Top HUD displaying current level & arena name, Player/AI HP bars, Dash gauge, live **AI Memory** readout, and active Power-Up/Trap countdown timer bars. |
+| **Core & Editor** | `DuelGameManager.cs`, `InputBridge.cs`, `Assets/Editor/SceneSetup.cs` | Stateless Unity 6 Input bridge, level progression loop, and one-click `Tools -> Build Adaptive Duel Arena` scene generator. |
 
 ---
 
-## 3. Adaptive AI Learning Flow
+## 3. Adaptive AI Learning & Power-Up Flow
 ```text
-Player Actions (Shots, Spacing, Dashes)
+Player Actions (Shots, Spacing, Dashes, Power-Up Contests)
         │
         ▼
 PlayerPatternTracker (Weighted Range % & Relative Left/Right Dodge Dot Product)
@@ -35,25 +36,24 @@ PlayerPatternTracker (Weighted Range % & Relative Left/Right Dodge Dot Product)
 PlayerPatternSnapshot (Committed Level Memory — 70% Recent / 30% History)
         │
         ▼
-AdaptiveAI Brain (Level 2+: Velocity Lead + Dodge Trap Aim + Rush/Kite Spacing)
+AdaptiveAI Brain (Level 2+: Dodge-Lead Prediction + Rush/Kite + Power-Up Seek / Trap Avoid)
 ```
 
 ---
 
-## 4. Technical Challenges Solved (Phase 1)
-1. **Relative Left/Right Dodge Detection in 2D:**  
-   Instead of tracking raw screen-left or screen-right movement (which breaks when player and boss swap positions), `PlayerPatternTracker` projects each dash vector onto the perpendicular right-hand axis of the Player→AI vector via `Vector2.Dot`. This gives frame-invariant Left/Right dodge percentages from any angle in the arena.
-2. **Crisp Large-Scale Arena Texturing Without Heavy Assets:**  
-   `ProceduralSpriteFactory` synthesizes a seamless 256×256 tileable cyber floor sprite (`SpriteDrawMode.Tiled`) and 9-sliced walls/cover blocks (`SpriteMeshType.FullRect` with borders), keeping large `56×56+` maps visually sharp with minimal memory footprint.
-3. **Cover-Aware AI Navigation Without External Pathfinding:**  
-   `AdaptiveAI` performs zero-allocation `Physics2D.CircleCast` probes using a `ContactFilter2D` to steer smoothly around cover pillars while maintaining its Rush or Kite engagement distance.
-4. **Zero-Friction Unity Bootstrap & Cross-Version Safety:**  
-   `DuelGameManager` can run immediately from an empty 2D scene without manual prefab wiring, while supporting both Unity 2022 LTS and Unity 6 APIs (`linearVelocity` / `velocity`, `LegacyRuntime.ttf` / `Arial.ttf`).
+## 4. Technical Highlights & Challenges Solved
+1. **Unity 6 Analyzer & Input System Cleanliness:**  
+   Eliminated all mutable static fields (`UAL0010`/`UAL0013` compliant for fast Domain Reload) and wrapped input in a stateless `InputBridge` supporting Unity 6's `com.unity.inputsystem` alongside legacy fallback.
+2. **Tactical AI Power-Up & Trap Awareness:**  
+   `AdaptiveAI` evaluates the single active arena pickup—prioritizing heals at low HP, contesting positive buffs with obstacle-avoiding navigation, and applying a continuous repulsion vector to steer safely around negative traps.
+3. **Zero-Friendly-Fire Clone Decoy System:**  
+   `CloneUnit` shares a `CombatTeam` faction ID with its summoner (Player or AI), orbits and flanks the opponent autonomously, fires support bolts, and distracts enemy aim while cleanly expiring with visual flicker and burst VFX.
+4. **5 Handcrafted Arenas + Infinite Palette-Shifted Cycling:**  
+   Built distinct tactical geometry (split cross bunker, parallel corridors, octagonal obstacle ring, asymmetric L-fortresses, grand diamond sanctum) that loops seamlessly from Level 6 onward with HSV-shifted palettes and continuous AI difficulty scaling.
 
 ---
 
 ## 5. Recommended Media for Portfolio Showcase
-Once running in Unity, capture the following visuals to feature in this case study:
-- **Screenshot 1 (Wide Arena & HUD):** Level 1 duel showing the textured cyber floor, cover pillars, top HP bars, and the **AI Memory** box updating live.
-- **GIF 1 (Adaptation in Action):** A 10-second clip comparing Level 1 (direct AI shots) vs. Level 2 (AI rushing a ranged player and leading shots into their favorite Left-dash lane).
-- **Screenshot 2 (Arena Expansion):** Side-by-side comparison of Level 1 (`36×36`) and Level 3 (`56×56`) showing increased tactical space and cover density.
+- **Screenshot 1 (Map Variety Grid):** A 5-panel collage showcasing *Cyber Nexus*, *Twin Corridors*, *Neon Citadel*, *Split Foundry*, and *Sovereign Sanctum*.
+- **GIF 1 (Clone & Power-Up Contest):** A 12-second clip showing a glowing Clone power-up spawning, the AI racing to contest it, the Player dashing in to grab it, and the translucent Clone flanking alongside the HUD timer bar.
+- **GIF 2 (Adaptive AI Evolution):** Level 1 direct fire vs. Level 3+ predictive dodge-trapping and trap avoidance.

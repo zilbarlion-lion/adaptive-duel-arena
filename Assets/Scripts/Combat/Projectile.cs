@@ -16,15 +16,27 @@ namespace AdaptiveDuelArena.Combat
         private float _damage;
         private float _lifetime;
         private GameObject _owner;
+        private int _teamId;
+        private Color _glowColor;
         private float _elapsed;
 
-        public void Initialize(Vector2 direction, float speed, float damage, float lifetime, GameObject owner, Color coreColor, Color glowColor)
+        public void Initialize(
+            Vector2 direction,
+            float speed,
+            float damage,
+            float lifetime,
+            GameObject owner,
+            Color coreColor,
+            Color glowColor,
+            int teamId = 0)
         {
             _direction = direction.normalized;
             _speed = speed;
             _damage = damage;
             _lifetime = lifetime;
             _owner = owner;
+            _teamId = teamId;
+            _glowColor = glowColor;
             _elapsed = 0f;
 
             float angle = Mathf.Atan2(_direction.y, _direction.x) * Mathf.Rad2Deg;
@@ -62,10 +74,15 @@ namespace AdaptiveDuelArena.Combat
             // Ignore collisions between two projectiles.
             if (other.GetComponent<Projectile>() != null) return;
 
+            // Prevent friendly fire between an owner and their spawned Clone.
+            CombatTeam targetTeam = other.GetComponent<CombatTeam>();
+            if (targetTeam != null && targetTeam.TeamId == _teamId) return;
+
             Health targetHealth = other.GetComponent<Health>();
             if (targetHealth != null)
             {
                 targetHealth.TakeDamage(_damage);
+                SimpleVfxBurst.Spawn(transform.position, _glowColor, maxScale: 1.15f, duration: 0.20f, sparkCount: 4);
                 Destroy(gameObject);
                 return;
             }
@@ -73,6 +90,7 @@ namespace AdaptiveDuelArena.Combat
             // Destroy on solid arena walls or cover pillars.
             if (!other.isTrigger)
             {
+                SimpleVfxBurst.Spawn(transform.position, _glowColor, maxScale: 0.85f, duration: 0.16f, sparkCount: 3);
                 Destroy(gameObject);
             }
         }

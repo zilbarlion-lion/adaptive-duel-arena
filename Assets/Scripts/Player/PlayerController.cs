@@ -1,5 +1,7 @@
 using AdaptiveDuelArena.AI;
 using AdaptiveDuelArena.Combat;
+using AdaptiveDuelArena.Core;
+using AdaptiveDuelArena.PowerUps;
 using UnityEngine;
 
 namespace AdaptiveDuelArena.Player
@@ -31,6 +33,8 @@ namespace AdaptiveDuelArena.Player
         private Rigidbody2D _rb;
         private Health _health;
         private SpriteRenderer _spriteRenderer;
+        private HitFlash _hitFlash;
+        private CombatStatusEffects _statusEffects;
         private Camera _mainCamera;
         private PlayerPatternTracker _patternTracker;
 
@@ -54,6 +58,8 @@ namespace AdaptiveDuelArena.Player
             _rb = GetComponent<Rigidbody2D>();
             _health = GetComponent<Health>();
             _spriteRenderer = GetComponent<SpriteRenderer>();
+            _hitFlash = GetComponent<HitFlash>();
+            _statusEffects = GetComponent<CombatStatusEffects>();
 
             _rb.gravityScale = 0f;
             _rb.freezeRotation = true;
@@ -64,6 +70,8 @@ namespace AdaptiveDuelArena.Player
         {
             _mainCamera = mainCam;
             _patternTracker = tracker;
+            if (_hitFlash == null) _hitFlash = GetComponent<HitFlash>();
+            if (_statusEffects == null) _statusEffects = GetComponent<CombatStatusEffects>();
             if (_spriteRenderer != null) _baseTint = _spriteRenderer.color;
         }
 
@@ -113,17 +121,19 @@ namespace AdaptiveDuelArena.Player
                 return;
             }
 
-            Vector2 targetVel = _moveInput * moveSpeed;
+            float speedMult = _statusEffects != null ? _statusEffects.SpeedMultiplier : 1f;
+            Vector2 targetVel = _moveInput * (moveSpeed * speedMult);
             _smoothedVelocity = Vector2.MoveTowards(_smoothedVelocity, targetVel, acceleration * Time.fixedDeltaTime);
             SetBodyVelocity(_smoothedVelocity);
         }
 
         private void ReadMovementInput()
         {
-            float x = Input.GetAxisRaw("Horizontal");
-            float y = Input.GetAxisRaw("Vertical");
-            _moveInput = new Vector2(x, y);
-            if (_moveInput.sqrMagnitude > 1f) _moveInput.Normalize();
+            _moveInput = InputBridge.GetMoveVector();
+            if (_statusEffects != null && _statusEffects.ControlsReversed)
+            {
+                _moveInput = -_moveInput;
+            }
         }
 
         private void UpdateAimTowardMouse()
@@ -131,7 +141,8 @@ namespace AdaptiveDuelArena.Player
             if (_mainCamera == null) _mainCamera = Camera.main;
             if (_mainCamera == null) return;
 
-            Vector3 mouseWorld = _mainCamera.ScreenToWorldPoint(Input.mousePosition);
+            Vector2 mouseScreen = InputBridge.GetMouseScreenPosition();
+            Vector3 mouseWorld = _mainCamera.ScreenToWorldPoint(new Vector3(mouseScreen.x, mouseScreen.y, Mathf.Abs(_mainCamera.transform.position.z)));
             Vector2 dir = (Vector2)mouseWorld - (Vector2)transform.position;
             if (dir.sqrMagnitude > 0.001f)
             {
@@ -144,13 +155,13 @@ namespace AdaptiveDuelArena.Player
         private void HandleCombatInputs()
         {
             // Rapid ranged fire on Left Mouse Button.
-            if (Input.GetMouseButton(0) && _fireTimer <= 0f && !IsDashing)
+            if (InputBridge.IsFireHeld() && _fireTimer <= 0f && !IsDashing)
             {
                 FireProjectile();
             }
 
             // Quick directional dash on Spacebar.
-            if (Input.GetKeyDown(KeyCode.Space) && _dashCooldownTimer <= 0f && !IsDashing)
+            if (InputBridge.WasDashPressedThisFrame() && _dashCooldownTimer <= 0f && !IsDashing)
             {
                 TriggerDash();
             }
@@ -160,6 +171,9 @@ namespace AdaptiveDuelArena.Player
         {
             _fireTimer = fireCooldown;
 
+            float damageMult = _statusEffects != null ? _statusEffects.DamageMultiplier : 1f;
+            bool isBoosted = damageMult > 1.01f;
+
             Vector3 spawnPos = transform.position + (Vector3)(_aimDirection * muzzleOffset);
             GameObject bolt = new GameObject("PlayerProjectile");
             bolt.transform.position = spawnPos;
@@ -168,11 +182,12 @@ namespace AdaptiveDuelArena.Player
             proj.Initialize(
                 _aimDirection,
                 projectileSpeed,
-                projectileDamage,
+                projectileDamage * damageMult,
                 2.2f,
                 gameObject,
-                new Color(0.85f, 0.98f, 1f, 1f),
-                new Color(0.16f, 0.86f, 1f, 1f)
+                isBoosted ? new Color(1f, 0.98f, 0.78f, 1f) : new Color(0.85f, 0.98f, 1f, 1f),
+                isBoosted ? new Color(1f, 0.76f, 0.14f, 1f) : new Color(0.16f, 0.86f, 1f, 1f),
+                teamId: 0
             );
 
             // Feed attack range data into the live pattern tracker.
@@ -197,6 +212,7 @@ namespace AdaptiveDuelArena.Player
         private void UpdateDashVisuals()
         {
             if (_spriteRenderer == null) return;
+            if (_hitFlash != null && _hitFlash.IsFlashing) return;
             _spriteRenderer.color = IsDashing ? new Color(0.55f, 0.95f, 1f, 0.85f) : _baseTint;
         }
 

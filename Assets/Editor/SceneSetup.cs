@@ -4,6 +4,7 @@ using AdaptiveDuelArena.Arena;
 using AdaptiveDuelArena.Combat;
 using AdaptiveDuelArena.Core;
 using AdaptiveDuelArena.Player;
+using AdaptiveDuelArena.PowerUps;
 using AdaptiveDuelArena.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -43,10 +44,11 @@ namespace AdaptiveDuelArena.EditorTools
             // 3. Configure Main Camera + CameraFollow (preserving existing URP components/lights).
             CameraFollow cameraFollow = SetupMainCamera();
 
-            // 4. Create GameManager with ArenaGenerator, PlayerPatternTracker, DuelHUD, and DuelGameManager.
+            // 4. Create GameManager with ArenaGenerator, PlayerPatternTracker, PowerUpSpawner, DuelHUD, and DuelGameManager.
             GameObject managerObj = new GameObject("GameManager");
             ArenaGenerator arenaGenerator = managerObj.AddComponent<ArenaGenerator>();
             PlayerPatternTracker patternTracker = managerObj.AddComponent<PlayerPatternTracker>();
+            PowerUpSpawner powerUpSpawner = managerObj.AddComponent<PowerUpSpawner>();
             DuelHUD duelHud = managerObj.AddComponent<DuelHUD>();
             DuelGameManager gameManager = managerObj.AddComponent<DuelGameManager>();
 
@@ -60,11 +62,11 @@ namespace AdaptiveDuelArena.EditorTools
             // 6. Wire CameraFollow target to the Player.
             WireCameraTarget(cameraFollow, player.transform);
 
-            // 7. Build the top HUD Canvas (Level, Player/AI HP, Dash bar, AI Memory) and wire DuelHUD.
-            BuildAndWireHUD(duelHud, sprites.whiteUi, arenaGenerator.ArenaSize);
+            // 7. Build the top HUD Canvas (Level, Player/AI HP, Dash bar, AI Memory, Active Power-Up) and wire DuelHUD.
+            BuildAndWireHUD(duelHud, sprites.whiteUi, arenaGenerator.CurrentArenaName);
 
             // 8. Wire all scene references onto DuelGameManager so Play Mode reuses them cleanly.
-            WireGameManager(gameManager, arenaGenerator, patternTracker, duelHud, cameraFollow, player, aiBoss);
+            WireGameManager(gameManager, arenaGenerator, patternTracker, powerUpSpawner, duelHud, cameraFollow, player, aiBoss);
 
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             Selection.activeGameObject = managerObj;
@@ -72,10 +74,11 @@ namespace AdaptiveDuelArena.EditorTools
             EditorUtility.DisplayDialog(
                 "Adaptive Duel Arena",
                 "Scene built and wired successfully!\n\n" +
-                "• Textured Level 1 Arena & Cover\n" +
-                "• CameraFollow bound to Player\n" +
-                "• Player & Adaptive AI Boss\n" +
-                "• Top HUD (HP, Level, AI Memory)\n\n" +
+                "• 5 Cycling Handcrafted Arenas (Starting on Cyber Nexus)\n" +
+                "• Randomized Single-Slot Power-Ups, Clone Decoy & Traps\n" +
+                "• CameraFollow with Screen Shake & Hit-Flash Feedback\n" +
+                "• Player & Power-Up Aware Adaptive AI Boss\n" +
+                "• Top HUD (HP, Level, AI Memory, Active Power-Up Timers)\n\n" +
                 "Press Ctrl+S to save the scene, then press Play.",
                 "OK"
             );
@@ -278,6 +281,10 @@ namespace AdaptiveDuelArena.EditorTools
             col.radius = 0.52f;
 
             go.AddComponent<Health>();
+            CombatTeam team = go.AddComponent<CombatTeam>();
+            team.TeamId = 0;
+            go.AddComponent<HitFlash>();
+            go.AddComponent<CombatStatusEffects>();
             return go.AddComponent<PlayerController>();
         }
 
@@ -300,6 +307,10 @@ namespace AdaptiveDuelArena.EditorTools
             col.radius = 0.62f;
 
             go.AddComponent<Health>();
+            CombatTeam team = go.AddComponent<CombatTeam>();
+            team.TeamId = 1;
+            go.AddComponent<HitFlash>();
+            go.AddComponent<CombatStatusEffects>();
             return go.AddComponent<AdaptiveAI>();
         }
 
@@ -311,7 +322,7 @@ namespace AdaptiveDuelArena.EditorTools
         }
 
         // Creates the visible HUD hierarchy in Edit Mode and assigns every DuelHUD serialized reference.
-        private static void BuildAndWireHUD(DuelHUD hud, Sprite whiteSprite, Vector2 arenaSize)
+        private static void BuildAndWireHUD(DuelHUD hud, Sprite whiteSprite, string arenaName)
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
@@ -358,7 +369,7 @@ namespace AdaptiveDuelArena.EditorTools
             Text levelText = CreateText(
                 "LevelBadge",
                 topBar,
-                $"LEVEL 1   •   ARENA {Mathf.RoundToInt(arenaSize.x)}×{Mathf.RoundToInt(arenaSize.y)}",
+                $"LEVEL 1   •   {arenaName}",
                 24,
                 FontStyle.Bold,
                 TextAnchor.MiddleCenter,
@@ -482,6 +493,29 @@ namespace AdaptiveDuelArena.EditorTools
             );
             banner.gameObject.SetActive(false);
 
+            // Active Power-Up / Trap duration boxes under Player (left) and AI (right).
+            CreateBuffBox(
+                "PlayerBuffBox",
+                canvasObj.transform,
+                isLeftAligned: true,
+                whiteSprite,
+                font,
+                out GameObject playerBuffPanel,
+                out Text playerBuffText,
+                out Image playerBuffFill
+            );
+
+            CreateBuffBox(
+                "AIBuffBox",
+                canvasObj.transform,
+                isLeftAligned: false,
+                whiteSprite,
+                font,
+                out GameObject aiBuffPanel,
+                out Text aiBuffText,
+                out Image aiBuffFill
+            );
+
             // Assign every HUD reference onto DuelHUD via SerializedObject.
             SerializedObject hudSo = new SerializedObject(hud);
             hudSo.FindProperty("levelText").objectReferenceValue = levelText;
@@ -494,13 +528,92 @@ namespace AdaptiveDuelArena.EditorTools
             hudSo.FindProperty("aiStrategyText").objectReferenceValue = aiStrategyText;
             hudSo.FindProperty("bannerPanel").objectReferenceValue = banner.gameObject;
             hudSo.FindProperty("bannerText").objectReferenceValue = bannerText;
+            hudSo.FindProperty("playerBuffPanel").objectReferenceValue = playerBuffPanel;
+            hudSo.FindProperty("playerBuffText").objectReferenceValue = playerBuffText;
+            hudSo.FindProperty("playerBuffFill").objectReferenceValue = playerBuffFill;
+            hudSo.FindProperty("aiBuffPanel").objectReferenceValue = aiBuffPanel;
+            hudSo.FindProperty("aiBuffText").objectReferenceValue = aiBuffText;
+            hudSo.FindProperty("aiBuffFill").objectReferenceValue = aiBuffFill;
             hudSo.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void CreateBuffBox(
+            string boxName,
+            Transform parent,
+            bool isLeftAligned,
+            Sprite whiteSprite,
+            Font font,
+            out GameObject panelObj,
+            out Text label,
+            out Image fill)
+        {
+            Vector2 anchor = isLeftAligned ? new Vector2(0f, 1f) : new Vector2(1f, 1f);
+            float xOffset = isLeftAligned ? 195f : -195f;
+
+            RectTransform box = CreatePanel(
+                boxName,
+                parent,
+                anchor,
+                anchor,
+                new Vector2(0.5f, 1f),
+                new Vector2(xOffset, -96f),
+                new Vector2(330f, 46f),
+                new Color(0.05f, 0.09f, 0.16f, 0.88f),
+                whiteSprite
+            );
+            panelObj = box.gameObject;
+
+            label = CreateText(
+                boxName + "_Label",
+                box,
+                "",
+                15,
+                FontStyle.Bold,
+                isLeftAligned ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight,
+                Color.white,
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0f, -15f),
+                new Vector2(304f, 22f),
+                font
+            );
+
+            RectTransform barBg = CreatePanel(
+                boxName + "_BarBg",
+                box,
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0f, 8f),
+                new Vector2(304f, 8f),
+                new Color(0.11f, 0.16f, 0.24f, 1f),
+                whiteSprite
+            );
+
+            GameObject fillObj = new GameObject(boxName + "_Fill");
+            fillObj.transform.SetParent(barBg, false);
+            RectTransform fillRt = fillObj.AddComponent<RectTransform>();
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = Vector2.one;
+            fillRt.offsetMin = Vector2.zero;
+            fillRt.offsetMax = Vector2.zero;
+
+            fill = fillObj.AddComponent<Image>();
+            fill.sprite = whiteSprite;
+            fill.color = new Color(0.25f, 0.88f, 0.96f, 1f);
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Horizontal;
+            fill.fillOrigin = isLeftAligned ? (int)Image.OriginHorizontal.Left : (int)Image.OriginHorizontal.Right;
+            fill.fillAmount = 1f;
+
+            panelObj.SetActive(false);
         }
 
         private static void WireGameManager(
             DuelGameManager gameManager,
             ArenaGenerator arenaGenerator,
             PlayerPatternTracker patternTracker,
+            PowerUpSpawner powerUpSpawner,
             DuelHUD duelHud,
             CameraFollow cameraFollow,
             PlayerController player,
@@ -509,6 +622,7 @@ namespace AdaptiveDuelArena.EditorTools
             SerializedObject so = new SerializedObject(gameManager);
             so.FindProperty("arenaGenerator").objectReferenceValue = arenaGenerator;
             so.FindProperty("patternTracker").objectReferenceValue = patternTracker;
+            so.FindProperty("powerUpSpawner").objectReferenceValue = powerUpSpawner;
             so.FindProperty("duelHud").objectReferenceValue = duelHud;
             so.FindProperty("cameraFollow").objectReferenceValue = cameraFollow;
             so.FindProperty("scenePlayer").objectReferenceValue = player;

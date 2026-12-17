@@ -2,6 +2,7 @@ using AdaptiveDuelArena.AI;
 using AdaptiveDuelArena.Arena;
 using AdaptiveDuelArena.Combat;
 using AdaptiveDuelArena.Player;
+using AdaptiveDuelArena.PowerUps;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -26,9 +27,19 @@ namespace AdaptiveDuelArena.UI
         [SerializeField] private GameObject bannerPanel;
         [SerializeField] private Text bannerText;
 
+        [Header("Active Power-Up Indicators")]
+        [SerializeField] private GameObject playerBuffPanel;
+        [SerializeField] private Text playerBuffText;
+        [SerializeField] private Image playerBuffFill;
+        [SerializeField] private GameObject aiBuffPanel;
+        [SerializeField] private Text aiBuffText;
+        [SerializeField] private Image aiBuffFill;
+
         private PlayerController _player;
         private Health _playerHealth;
         private Health _aiHealth;
+        private CombatStatusEffects _playerStatus;
+        private CombatStatusEffects _aiStatus;
         private PlayerPatternTracker _tracker;
         private AdaptiveAI _ai;
 
@@ -40,17 +51,22 @@ namespace AdaptiveDuelArena.UI
             Health playerHealth,
             Health aiHealth,
             PlayerPatternTracker tracker,
-            AdaptiveAI ai)
+            AdaptiveAI ai,
+            CombatStatusEffects playerStatus = null,
+            CombatStatusEffects aiStatus = null)
         {
             UnbindEvents();
 
             _player = player;
             _playerHealth = playerHealth;
             _aiHealth = aiHealth;
+            _playerStatus = playerStatus != null ? playerStatus : (player != null ? player.GetComponent<CombatStatusEffects>() : null);
+            _aiStatus = aiStatus != null ? aiStatus : (ai != null ? ai.GetComponent<CombatStatusEffects>() : null);
             _tracker = tracker;
             _ai = ai;
 
             EnsureUIExists();
+            EnsureBuffWidgetsExist();
 
             if (_playerHealth != null)
             {
@@ -78,12 +94,14 @@ namespace AdaptiveDuelArena.UI
             if (_aiHealth != null) _aiHealth.OnHealthChanged -= HandleAIHealthChanged;
         }
 
-        public void SetLevelInfo(int level, Vector2 arenaSize)
+        public void SetLevelInfo(int level, Vector2 arenaSize, string arenaName = "")
         {
             EnsureUIExists();
             if (levelText != null)
             {
-                levelText.text = $"LEVEL {level}   •   ARENA {Mathf.RoundToInt(arenaSize.x)}×{Mathf.RoundToInt(arenaSize.y)}";
+                levelText.text = string.IsNullOrEmpty(arenaName)
+                    ? $"LEVEL {level}   •   ARENA {Mathf.RoundToInt(arenaSize.x)}×{Mathf.RoundToInt(arenaSize.y)}"
+                    : $"LEVEL {level}   •   {arenaName}";
             }
             RefreshAIMemoryDisplay();
         }
@@ -106,6 +124,9 @@ namespace AdaptiveDuelArena.UI
             {
                 dashReadyFill.fillAmount = _player.DashCooldownProgress;
             }
+
+            UpdateBuffIndicator(_playerStatus, playerBuffPanel, playerBuffText, playerBuffFill);
+            UpdateBuffIndicator(_aiStatus, aiBuffPanel, aiBuffText, aiBuffFill);
 
             // Refresh AI Memory readout smoothly 4 times per second.
             _memoryRefreshTimer += Time.deltaTime;
@@ -140,6 +161,146 @@ namespace AdaptiveDuelArena.UI
             {
                 aiStrategyText.text = $"AI Mode: {_ai.ActiveStrategyLabel}";
             }
+        }
+
+        private static void UpdateBuffIndicator(
+            CombatStatusEffects status,
+            GameObject panel,
+            Text label,
+            Image fill)
+        {
+            if (panel == null) return;
+
+            if (status == null || !status.HasHudEffect)
+            {
+                if (panel.activeSelf) panel.SetActive(false);
+                return;
+            }
+
+            if (!panel.activeSelf) panel.SetActive(true);
+
+            if (label != null)
+            {
+                label.text = $"{status.ActiveEffectName}   {status.RemainingSeconds:0.0}s";
+                label.color = status.IsPositiveActive
+                    ? new Color(0.92f, 0.98f, 1f, 1f)
+                    : new Color(1f, 0.72f, 0.80f, 1f);
+            }
+
+            if (fill != null)
+            {
+                fill.fillAmount = status.NormalizedRemaining;
+                fill.color = status.ActiveEffectColor;
+            }
+        }
+
+        // Creates compact active power-up timer widgets if the scene canvas predates Phase 2.
+        private void EnsureBuffWidgetsExist()
+        {
+            if (playerBuffPanel != null && aiBuffPanel != null) return;
+
+            Canvas canvas = GetComponentInChildren<Canvas>();
+            if (canvas == null && levelText != null) canvas = levelText.GetComponentInParent<Canvas>();
+            if (canvas == null) return;
+
+            if (_uiFont == null) _uiFont = LoadBuiltinFont();
+            Sprite whiteSprite = ProceduralSpriteFactory.GetWhiteSprite();
+
+            if (playerBuffPanel == null)
+            {
+                CreateBuffWidget(
+                    "PlayerBuffBox",
+                    canvas.transform,
+                    isLeftAligned: true,
+                    whiteSprite,
+                    out playerBuffPanel,
+                    out playerBuffText,
+                    out playerBuffFill
+                );
+            }
+
+            if (aiBuffPanel == null)
+            {
+                CreateBuffWidget(
+                    "AIBuffBox",
+                    canvas.transform,
+                    isLeftAligned: false,
+                    whiteSprite,
+                    out aiBuffPanel,
+                    out aiBuffText,
+                    out aiBuffFill
+                );
+            }
+        }
+
+        private void CreateBuffWidget(
+            string widgetName,
+            Transform parent,
+            bool isLeftAligned,
+            Sprite whiteSprite,
+            out GameObject panelObj,
+            out Text label,
+            out Image fill)
+        {
+            Vector2 anchor = isLeftAligned ? new Vector2(0f, 1f) : new Vector2(1f, 1f);
+            float xOffset = isLeftAligned ? 195f : -195f;
+
+            RectTransform box = CreatePanel(
+                widgetName,
+                parent,
+                anchor,
+                anchor,
+                new Vector2(0.5f, 1f),
+                new Vector2(xOffset, -96f),
+                new Vector2(330f, 46f),
+                new Color(0.05f, 0.09f, 0.16f, 0.88f),
+                whiteSprite
+            );
+            panelObj = box.gameObject;
+
+            label = CreateText(
+                widgetName + "_Label",
+                box,
+                "",
+                15,
+                FontStyle.Bold,
+                isLeftAligned ? TextAnchor.MiddleLeft : TextAnchor.MiddleRight,
+                Color.white,
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0f, -15f),
+                new Vector2(304f, 22f)
+            );
+
+            RectTransform barBg = CreatePanel(
+                widgetName + "_BarBg",
+                box,
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0.5f, 0f),
+                new Vector2(0f, 8f),
+                new Vector2(304f, 8f),
+                new Color(0.11f, 0.16f, 0.24f, 1f),
+                whiteSprite
+            );
+
+            GameObject fillObj = new GameObject(widgetName + "_Fill");
+            fillObj.transform.SetParent(barBg, false);
+            RectTransform fillRt = fillObj.AddComponent<RectTransform>();
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = Vector2.one;
+            fillRt.offsetMin = Vector2.zero;
+            fillRt.offsetMax = Vector2.zero;
+
+            fill = fillObj.AddComponent<Image>();
+            fill.sprite = whiteSprite;
+            fill.color = new Color(0.25f, 0.88f, 0.96f, 1f);
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Horizontal;
+            fill.fillOrigin = isLeftAligned ? (int)Image.OriginHorizontal.Left : (int)Image.OriginHorizontal.Right;
+            fill.fillAmount = 1f;
+
+            panelObj.SetActive(false);
         }
 
         // Programmatically creates a clean top HUD when no manual Canvas is assigned.

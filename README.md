@@ -1,40 +1,40 @@
 # Adaptive Duel Arena
 
-A 2D Top-Down tactical arena dueler built in **Unity (C#)** where you face an evolving AI boss across expanding cyber-themed arenas. Every level you play teaches the AI your habits—dodge direction bias and preferred combat range—and the boss adapts its aiming, spacing, and attack patterns in the next stage.
+A 2D Top-Down tactical arena dueler built in **Unity 6 (URP 2D, C#)** where you battle an evolving AI boss across **5 handcrafted arenas** that loop infinitely with escalating difficulty and randomized tactical power-ups. Every level teaches the AI your dodge and range habits—while both combatants race for positive buffs and steer around traps.
 
-## Core Concept
-- **Expanding Textured Arena:** A spacious top-down cyber arena with procedural tiled flooring, glowing boundaries, tactical cover pillars, and smooth bounded camera follow.
-- **Responsive 8-Directional Combat:** `WASD` / Arrow movement, mouse-aim rotation, rapid ranged fire (`Left Click`), and a directional dash (`Space`) with cooldown.
-- **Adaptive AI Loop:**
-  `Player Actions → Pattern Tracker → AI Brain → Next Level Behavior`
-  - **Level 1:** Baseline movement and direct shots while silently profiling your playstyle.
-  - **Level 2+:** Predictive lead aiming toward your dominant dodge direction (`Left`/`Right`) and range-counter positioning (rushing ranged players or kiting aggressive close-range players).
-- **Live AI Memory HUD:** Minimal top HUD displaying current level, Player/AI health bars, and a live **AI Memory** readout (e.g., `Dodge Bias: Left 68% | Range: Far`).
+## Key Features
+- **5 Handcrafted Arenas + Infinite Loop:** *Cyber Nexus*, *Twin Corridors*, *Neon Citadel*, *Split Foundry*, and *Sovereign Sanctum*—each with unique cover architecture (cross bunkers, corridors, octagonal rings, L-fortresses, diamond sanctum) and per-map color/lighting palettes. From Level 6 onward, maps cycle infinitely with fresh palette shifts and scaling AI intelligence.
+- **Randomized Single-Slot Power-Ups & Traps:** Only **one** pickup spawns at a time in an open arena spot (every 8–15s after the previous one is taken or expires after 10s):
+  - **Positive Buffs:** `Clone Decoy` (spawns an allied flanking clone for 9s), `Extra Health (+30 HP)`, `Double Damage (x2)`, `Speed Boost`, and `Energy Shield`.
+  - **Hazard Traps:** `Reverse Controls`, `Slow Trap`, and `Self-Damage (-22 HP)` marked with distinct red/violet warning diamond badges.
+- **Adaptive & Power-Up Aware AI:** Tracks your range preference and relative Left/Right dodge bias, adapts aiming/spacing each level, actively seeks positive power-ups, avoids negative traps, and reacts to Player Clones.
+- **Crisp Game Feel & Live HUD:** Hit-flash, camera screen shake, procedural VFX bursts on spawn/pickup/hit, live **AI Memory** readout, and draining **Active Power-Up** timer bars.
+- **Unity 6 Ready:** Full New Input System support (`InputBridge`), zero mutable static fields (`UAL0010`/`UAL0013` clean), and one-click `Tools -> Build Adaptive Duel Arena` Editor setup.
 
 ## Project Structure
 ```text
-my-new-game/
+Adaptive Duel Arena/
 ├── Assets/
+│   ├── Editor/          # SceneSetup.cs (Tools -> Build Adaptive Duel Arena)
 │   ├── Scenes/          # Unity scenes
-│   ├── Prefabs/         # Optional custom prefabs (auto-bootstrapped if omitted)
-│   ├── Sprites/         # Custom art overrides (procedural sprites built-in)
+│   ├── Sprites/         # Generated persistent PNG sprites & custom art overrides
 │   └── Scripts/
-│       ├── Arena/       # ArenaGenerator, CameraFollow, ProceduralSpriteFactory
-│       ├── Combat/      # Health, Projectile
+│       ├── Arena/       # ArenaGenerator (5 cycling maps), CameraFollow, ProceduralSpriteFactory
+│       ├── PowerUps/    # PowerUpSpawner, PowerUpItem, PowerUpType, CombatStatusEffects, CloneUnit
+│       ├── Combat/      # Health, Projectile, CombatEffects (HitFlash, SimpleVfxBurst, CombatTeam)
 │       ├── Player/      # PlayerController
 │       ├── AI/          # PlayerPatternTracker, AdaptiveAI
-│       ├── UI/          # DuelHUD
-│       └── Core/        # DuelGameManager (scene bootstrap & level loop)
+│       ├── UI/          # DuelHUD (HP, Dash, AI Memory, Active Power-Up timers)
+│       └── Core/        # DuelGameManager, InputBridge
 └── docs/
     ├── roadmap.html             # Visual phase roadmap & AI learning flow SVG
     └── portfolio/PORTFOLIO.md   # Portfolio breakdown & technical highlights
 ```
 
 ## Quick Start in Unity
-1. Open or create a **Unity 2D** project pointing to this repository folder.
-2. Open an empty 2D scene (`Assets/Scenes/MainArena.unity`).
-3. Create an empty GameObject named `GameManager` and attach `DuelGameManager.cs`.
-4. Press **Play** — the bootstrap automatically generates the textured arena, cover pillars, player, adaptive AI, camera follow, and top HUD.
+1. Open `Adaptive Duel Arena` in **Unity 6 (2D URP)**.
+2. Click **`Tools -> Build Adaptive Duel Arena`** from the top menu bar.
+3. Press **`Ctrl+S`** to save the scene and click **Play**.
 
 ## Controls
 - **Move:** `W A S D` or Arrow Keys
@@ -44,5 +44,5 @@ my-new-game/
 - **Restart (on Defeat):** `R`
 
 ## Documentation
-- [Portfolio Overview](docs/portfolio/PORTFOLIO.md)
-- [Visual Roadmap & Architecture](docs/roadmap.html)
+- [Portfolio Case Study](docs/portfolio/PORTFOLIO.md)
+- [Visual Roadmap & SVG Architecture](docs/roadmap.html)

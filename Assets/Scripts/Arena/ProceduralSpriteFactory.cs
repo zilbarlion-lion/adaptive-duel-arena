@@ -3,21 +3,14 @@ using UnityEngine;
 namespace AdaptiveDuelArena.Arena
 {
     /// <summary>
-    /// Generates clean procedural Cyber/Sci-Fi sprites at runtime so the game
-    /// looks sharp immediately without requiring external texture packs.
+    /// Generates clean procedural Cyber/Sci-Fi sprites without mutable static caches
+    /// (Unity 6 domain-reload and UAL0010/UAL0013 safe).
     /// </summary>
     public static class ProceduralSpriteFactory
     {
-        private static Sprite _cachedFloorTile;
-        private static Sprite _cachedCover;
-        private static Sprite _cachedWall;
-        private static Sprite _cachedWhite;
-
         // Creates a seamless 256x256 cyber-panel tile texture for SpriteDrawMode.Tiled.
         public static Sprite GetFloorTileSprite()
         {
-            if (_cachedFloorTile != null) return _cachedFloorTile;
-
             const int size = 256;
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             tex.wrapMode = TextureWrapMode.Repeat;
@@ -79,7 +72,7 @@ namespace AdaptiveDuelArena.Arena
 
             tex.Apply();
             // 64 PPU => one 256px texture equals 4x4 world units when tiled.
-            _cachedFloorTile = Sprite.Create(
+            return Sprite.Create(
                 tex,
                 new Rect(0, 0, size, size),
                 new Vector2(0.5f, 0.5f),
@@ -87,14 +80,11 @@ namespace AdaptiveDuelArena.Arena
                 0,
                 SpriteMeshType.FullRect
             );
-            return _cachedFloorTile;
         }
 
         // Creates a beveled cyber-stone obstacle pillar sprite.
         public static Sprite GetCoverPillarSprite()
         {
-            if (_cachedCover != null) return _cachedCover;
-
             const int size = 128;
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             tex.filterMode = FilterMode.Bilinear;
@@ -138,7 +128,7 @@ namespace AdaptiveDuelArena.Arena
             }
 
             tex.Apply();
-            _cachedCover = Sprite.Create(
+            return Sprite.Create(
                 tex,
                 new Rect(0, 0, size, size),
                 new Vector2(0.5f, 0.5f),
@@ -147,14 +137,11 @@ namespace AdaptiveDuelArena.Arena
                 SpriteMeshType.FullRect,
                 new Vector4(10f, 10f, 10f, 10f)
             );
-            return _cachedCover;
         }
 
         // Creates a sleek dark perimeter wall sprite with a cyan trim strip.
         public static Sprite GetWallSprite()
         {
-            if (_cachedWall != null) return _cachedWall;
-
             const int size = 32;
             Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
             tex.filterMode = FilterMode.Point;
@@ -172,7 +159,7 @@ namespace AdaptiveDuelArena.Arena
             }
 
             tex.Apply();
-            _cachedWall = Sprite.Create(
+            return Sprite.Create(
                 tex,
                 new Rect(0, 0, size, size),
                 new Vector2(0.5f, 0.5f),
@@ -181,7 +168,6 @@ namespace AdaptiveDuelArena.Arena
                 SpriteMeshType.FullRect,
                 new Vector4(4f, 4f, 4f, 4f)
             );
-            return _cachedWall;
         }
 
         // Creates a directional top-down duelist sprite pointing along +X.
@@ -314,15 +300,99 @@ namespace AdaptiveDuelArena.Arena
         // Solid white 4x4 sprite used for UI bars and panels.
         public static Sprite GetWhiteSprite()
         {
-            if (_cachedWhite != null) return _cachedWhite;
-
             Texture2D tex = new Texture2D(4, 4, TextureFormat.RGBA32, false);
             Color[] pixels = new Color[16];
             for (int i = 0; i < pixels.Length; i++) pixels[i] = Color.white;
             tex.SetPixels(pixels);
             tex.Apply();
-            _cachedWhite = Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
-            return _cachedWhite;
+            return Sprite.Create(tex, new Rect(0, 0, 4, 4), new Vector2(0.5f, 0.5f), 4f);
+        }
+
+        // Creates a bold, immediately readable badge sprite for positive power-ups and warning traps.
+        // iconKind: 0=Clone, 1=Health(+), 2=DoubleDamage(>>), 3=Speed/Shield, 4=Trap(!), 5=SelfDamage(X)
+        public static Sprite CreatePowerUpBadgeSprite(Color primary, Color rimColor, bool isTrap, int iconKind)
+        {
+            const int size = 96;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+
+            Vector2 center = new Vector2(size * 0.5f, size * 0.5f);
+            float outerR = size * 0.44f;
+            Color darkCore = isTrap ? new Color(0.14f, 0.03f, 0.10f, 1f) : new Color(0.05f, 0.11f, 0.18f, 1f);
+            Color symbolColor = isTrap ? new Color(1f, 0.88f, 0.35f, 1f) : Color.white;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 p = new Vector2(x, y) - center;
+                    float nx = p.x / outerR;
+                    float ny = p.y / outerR;
+                    float dist = p.magnitude;
+
+                    // Traps use a sharp diamond hazard silhouette; positive power-ups use a glowing orb.
+                    float shapeMetric = isTrap ? (Mathf.Abs(nx) + Mathf.Abs(ny)) : (dist / outerR);
+                    Color c = Color.clear;
+
+                    if (shapeMetric <= 1.0f)
+                    {
+                        if (shapeMetric > 0.82f)
+                        {
+                            c = rimColor;
+                        }
+                        else if (shapeMetric > 0.68f)
+                        {
+                            c = primary;
+                        }
+                        else
+                        {
+                            c = Color.Lerp(darkCore, primary, 0.35f);
+                        }
+
+                        if (IsInsideBadgeSymbol(nx, ny, iconKind))
+                        {
+                            c = symbolColor;
+                        }
+                    }
+                    else if (shapeMetric < 1.18f)
+                    {
+                        float glow = 1f - Mathf.InverseLerp(1.0f, 1.18f, shapeMetric);
+                        c = new Color(rimColor.r, rimColor.g, rimColor.b, glow * glow * 0.55f);
+                    }
+
+                    tex.SetPixel(x, y, c);
+                }
+            }
+
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size * 0.68f);
+        }
+
+        private static bool IsInsideBadgeSymbol(float nx, float ny, int iconKind)
+        {
+            switch (iconKind)
+            {
+                case 0: // Clone: two twin circles side-by-side
+                    return Vector2.Distance(new Vector2(nx, ny), new Vector2(-0.22f, 0f)) < 0.19f
+                        || Vector2.Distance(new Vector2(nx, ny), new Vector2(0.22f, 0f)) < 0.19f;
+                case 1: // Extra Health: bold '+' cross
+                    return (Mathf.Abs(nx) < 0.14f && Mathf.Abs(ny) < 0.42f)
+                        || (Mathf.Abs(ny) < 0.14f && Mathf.Abs(nx) < 0.42f);
+                case 2: // Double Damage: stacked upward chevrons
+                    bool upper = Mathf.Abs((ny - 0.12f) + Mathf.Abs(nx) * 0.85f) < 0.10f && Mathf.Abs(nx) < 0.38f;
+                    bool lower = Mathf.Abs((ny + 0.16f) + Mathf.Abs(nx) * 0.85f) < 0.10f && Mathf.Abs(nx) < 0.38f;
+                    return upper || lower;
+                case 3: // Speed / Shield: hollow diamond ring
+                    float d = Mathf.Abs(nx) + Mathf.Abs(ny);
+                    return d > 0.24f && d < 0.44f;
+                case 4: // Control Trap: exclamation mark '!'
+                    bool bar = Mathf.Abs(nx) < 0.11f && ny > -0.04f && ny < 0.42f;
+                    bool dot = Vector2.Distance(new Vector2(nx, ny), new Vector2(0f, -0.28f)) < 0.12f;
+                    return bar || dot;
+                default: // Self-Damage Hazard: bold 'X'
+                    return (Mathf.Abs(nx - ny) < 0.14f || Mathf.Abs(nx + ny) < 0.14f)
+                        && Mathf.Abs(nx) < 0.36f && Mathf.Abs(ny) < 0.36f;
+            }
         }
     }
 }

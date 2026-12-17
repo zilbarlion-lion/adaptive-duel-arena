@@ -16,12 +16,19 @@ namespace AdaptiveDuelArena.Core
     /// </summary>
     public class DuelGameManager : MonoBehaviour
     {
-        [Header("Progression")]
+        [Header("Progression & Fair Caps")]
         [SerializeField] private int startingLevel = 1;
         [SerializeField] private float playerBaseHealth = 100f;
         [SerializeField] private float aiBaseHealth = 100f;
         [SerializeField] private float aiHealthPerLevel = 25f;
+        [SerializeField] private float maxAiHealth = 250f;
         [SerializeField] private float levelTransitionDelay = 2.2f;
+
+        [Header("Scoring")]
+        [SerializeField] private int pointsPerHit = 15;
+        [SerializeField] private int pointsPerPositivePowerUp = 50;
+        [SerializeField] private int levelClearBaseBonus = 200;
+        [SerializeField] private float remainingHpBonusMultiplier = 2f;
 
         [Header("Camera")]
         [SerializeField] private float cameraOrthoSize = 11f;
@@ -31,6 +38,7 @@ namespace AdaptiveDuelArena.Core
         [SerializeField] private PlayerPatternTracker patternTracker;
         [SerializeField] private PowerUpSpawner powerUpSpawner;
         [SerializeField] private DuelHUD duelHud;
+        [SerializeField] private DuelMenuOverlay menuOverlay;
         [SerializeField] private CameraFollow cameraFollow;
         [SerializeField] private PlayerController scenePlayer;
         [SerializeField] private AdaptiveAI sceneAI;
@@ -43,6 +51,7 @@ namespace AdaptiveDuelArena.Core
         private PlayerPatternTracker _patternTracker;
         private PowerUpSpawner _powerUpSpawner;
         private DuelHUD _hud;
+        private DuelMenuOverlay _menuOverlay;
         private Camera _mainCamera;
         private CameraFollow _cameraFollow;
 
@@ -54,20 +63,25 @@ namespace AdaptiveDuelArena.Core
         private CombatStatusEffects _aiStatus;
 
         private int _currentLevel;
+        private int _currentScore;
+        private string _activePlayerName = "Player";
+        private PlayerStyleProfile _loadedProfile;
+        private bool _isAwaitingStart;
         private bool _isTransitioning;
         private bool _isGameOver;
 
         private void Start()
         {
             BootstrapSystems();
-            StartLevel(Mathf.Max(1, startingLevel), resetMemory: true);
+            PrepareStartScreen();
         }
 
         private void Update()
         {
-            if (_isGameOver && InputBridge.WasRestartPressedThisFrame())
+            // Keep R shortcut active only when Game Over modal is shown and player is not typing in a text field.
+            if (_isGameOver && (_menuOverlay == null || !_menuOverlay.IsModalOpen) && InputBridge.WasRestartPressedThisFrame())
             {
-                StartLevel(1, resetMemory: true);
+                PrepareStartScreen();
             }
         }
 
@@ -82,6 +96,16 @@ namespace AdaptiveDuelArena.Core
             {
                 _aiHealth.OnDied -= HandleAIDied;
                 _aiHealth.OnDamaged -= HandleAIDamaged;
+            }
+            if (_playerStatus != null)
+            {
+                _playerStatus.OnPowerUpApplied -= HandlePlayerPowerUpApplied;
+            }
+            if (_menuOverlay != null)
+            {
+                _menuOverlay.OnStartGameRequested -= HandleStartGameRequested;
+                _menuOverlay.OnNewGameRequested -= HandleNewGameRequested;
+                _menuOverlay.OnResetHighScoresRequested -= HandleResetHighScoresRequested;
             }
         }
 
@@ -102,9 +126,17 @@ namespace AdaptiveDuelArena.Core
             _hud = duelHud != null ? duelHud : GetComponent<DuelHUD>();
             if (_hud == null) _hud = gameObject.AddComponent<DuelHUD>();
 
+            _menuOverlay = menuOverlay != null ? menuOverlay : GetComponent<DuelMenuOverlay>();
+            if (_menuOverlay == null) _menuOverlay = gameObject.AddComponent<DuelMenuOverlay>();
+
             SpawnCombatants();
             _powerUpSpawner.Initialize(_arenaGenerator, _player.transform, _ai.transform);
             _hud.Initialize(_player, _playerHealth, _aiHealth, _patternTracker, _ai, _playerStatus, _aiStatus);
+
+            _menuOverlay.Initialize();
+            _menuOverlay.OnStartGameRequested += HandleStartGameRequested;
+            _menuOverlay.OnNewGameRequested += HandleNewGameRequested;
+            _menuOverlay.OnResetHighScoresRequested += HandleResetHighScoresRequested;
         }
 
         private void SetupCamera()
@@ -174,6 +206,7 @@ namespace AdaptiveDuelArena.Core
             _aiHealth.OnDamaged += HandleAIDamaged;
 
             _playerStatus.Configure(_ai.transform, teamId: 0, isBoss: false);
+            _playerStatus.OnPowerUpApplied += HandlePlayerPowerUpApplied;
             _aiStatus.Configure(_player.transform, teamId: 1, isBoss: true);
         }
 
@@ -202,6 +235,67 @@ namespace AdaptiveDuelArena.Core
             return go;
         }
 
+        // Builds the Level 1 backdrop cleanly and opens the Player Name + How to Play start prompt.
+        private void PrepareStartScreen()
+        {
+            StopAllCoroutines();
+            _isAwaitingStart = true;
+            _isTransitioning = false;
+            _isGameOver = false;
+            _currentScore = 0;
+
+            ClearActiveProjectiles();
+            _powerUpSpawner?.StopSpawning();
+            _playerStatus?.ClearAllEffects();
+            _aiStatus?.ClearAllEffects();
+
+            int initialLevel = Mathf.Max(1, startingLevel);
+            _arenaGenerator.BuildArena(initialLevel);
+            _player.transform.position = _arenaGenerator.PlayerSpawnPoint;
+            _ai.transform.position = _arenaGenerator.AISpawnPoint;
+            _playerHealth.ResetHealth(playerBaseHealth);
+            _aiHealth.ResetHealth(aiBaseHealth);
+
+            _cameraFollow.SetArenaBounds(_arenaGenerator.ArenaBounds);
+            _cameraFollow.SetTarget(_player.transform);
+
+            _player.SetInputEnabled(false);
+            _ai.SetCombatActive(false);
+
+            _hud.HideBanner();
+            _hud.SetLevelInfo(initialLevel, _arenaGenerator.ArenaSize, _arenaGenerator.CurrentArenaName);
+
+            string lastName = HighScoreManager.GetLastPlayerName();
+            _menuOverlay.UpdateLiveScore(lastName, 0);
+            _menuOverlay.ShowStartScreen(lastName);
+        }
+
+        private void HandleStartGameRequested(string playerName)
+        {
+            _activePlayerName = HighScoreManager.SanitizePlayerName(playerName);
+            HighScoreManager.SaveLastPlayerName(_activePlayerName);
+            _loadedProfile = HighScoreManager.LoadPlayerStyleProfile(_activePlayerName);
+
+            _currentScore = 0;
+            _isAwaitingStart = false;
+            _menuOverlay.HideAllModals();
+            _menuOverlay.UpdateLiveScore(_activePlayerName, _currentScore);
+
+            // Always reset combat memory on a New Game so Level 1 AI starts at fair baseline difficulty.
+            StartLevel(Mathf.Max(1, startingLevel), resetMemory: true);
+        }
+
+        private void HandleNewGameRequested()
+        {
+            PrepareStartScreen();
+        }
+
+        private void HandleResetHighScoresRequested()
+        {
+            HighScoreManager.ResetHighScores();
+            _menuOverlay.RefreshLeaderboardAfterReset();
+        }
+
         private void StartLevel(int level, bool resetMemory)
         {
             _currentLevel = level;
@@ -218,7 +312,7 @@ namespace AdaptiveDuelArena.Core
             _ai.transform.position = _arenaGenerator.AISpawnPoint;
 
             _playerHealth.ResetHealth(playerBaseHealth);
-            float scaledAiHp = aiBaseHealth + (_currentLevel - 1) * aiHealthPerLevel;
+            float scaledAiHp = Mathf.Min(maxAiHealth, aiBaseHealth + (_currentLevel - 1) * aiHealthPerLevel);
             _aiHealth.ResetHealth(scaledAiHp);
 
             // Bind camera bounds and follow target.
@@ -235,6 +329,14 @@ namespace AdaptiveDuelArena.Core
 
             _hud.HideBanner();
             _hud.SetLevelInfo(_currentLevel, _arenaGenerator.ArenaSize, _arenaGenerator.CurrentArenaName);
+            _menuOverlay.UpdateLiveScore(_activePlayerName, _currentScore);
+        }
+
+        private void AddScore(int delta)
+        {
+            if (delta <= 0) return;
+            _currentScore += delta;
+            _menuOverlay?.UpdateLiveScore(_activePlayerName, _currentScore);
         }
 
         private void HandlePlayerDamaged(float _)
@@ -245,11 +347,23 @@ namespace AdaptiveDuelArena.Core
         private void HandleAIDamaged(float _)
         {
             _cameraFollow?.TriggerShake(intensity: 0.11f, duration: 0.08f);
+            if (!_isAwaitingStart && !_isTransitioning && !_isGameOver)
+            {
+                AddScore(pointsPerHit);
+            }
+        }
+
+        private void HandlePlayerPowerUpApplied(PowerUpType _, bool isPositive)
+        {
+            if (isPositive && !_isAwaitingStart && !_isTransitioning && !_isGameOver)
+            {
+                AddScore(pointsPerPositivePowerUp);
+            }
         }
 
         private void HandleAIDied()
         {
-            if (_isTransitioning || _isGameOver) return;
+            if (_isTransitioning || _isGameOver || _isAwaitingStart) return;
             _isTransitioning = true;
 
             _player.SetInputEnabled(false);
@@ -258,10 +372,15 @@ namespace AdaptiveDuelArena.Core
             _playerStatus?.ClearAllEffects();
             _aiStatus?.ClearAllEffects();
 
+            int stageBonus = levelClearBaseBonus * _currentLevel;
+            int hpBonus = Mathf.RoundToInt(_playerHealth.CurrentHealth * remainingHpBonusMultiplier);
+            int totalBonus = stageBonus + hpBonus;
+            AddScore(totalBonus);
+
             // Lock in what the AI learned during this stage before loading the next level.
             PlayerPatternSnapshot learned = _patternTracker.CommitLevelMemory();
             _hud.ShowBanner(
-                $"LEVEL {_currentLevel} CLEARED!\nAI ADAPTING: {learned.FormatMemorySummary()}"
+                $"LEVEL {_currentLevel} CLEARED!  (+{totalBonus:N0} PTS)\nAI ADAPTING: {learned.FormatMemorySummary()}"
             );
 
             StartCoroutine(AdvanceLevelAfterDelay());
@@ -269,7 +388,7 @@ namespace AdaptiveDuelArena.Core
 
         private void HandlePlayerDied()
         {
-            if (_isTransitioning || _isGameOver) return;
+            if (_isTransitioning || _isGameOver || _isAwaitingStart) return;
             _isGameOver = true;
 
             _player.SetInputEnabled(false);
@@ -278,7 +397,13 @@ namespace AdaptiveDuelArena.Core
             _playerStatus?.ClearAllEffects();
             _aiStatus?.ClearAllEffects();
 
-            _hud.ShowBanner($"DEFEATED ON LEVEL {_currentLevel}\nPress [R] to Restart");
+            PlayerPatternSnapshot finalSnapshot = _patternTracker.CommitLevelMemory();
+            string styleTitle = HighScoreManager.ResolveStyleTitle(finalSnapshot, _loadedProfile);
+            HighScoreManager.SavePlayerStyleProfile(_activePlayerName, finalSnapshot, styleTitle);
+            ScoreSubmissionResult result = HighScoreManager.RecordRun(_activePlayerName, _currentLevel, _currentScore, styleTitle);
+
+            _hud.HideBanner();
+            _menuOverlay.ShowGameOver(_activePlayerName, _currentLevel, _currentScore, styleTitle, result);
         }
 
         private IEnumerator AdvanceLevelAfterDelay()

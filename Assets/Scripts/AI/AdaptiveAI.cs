@@ -29,6 +29,12 @@ namespace AdaptiveDuelArena.AI
         [SerializeField] private float positiveSeekRange = 20f;
         [SerializeField] private float trapAvoidRadius = 5.2f;
 
+        [Header("Fairness & Difficulty Caps")]
+        [SerializeField] private float maxMoveSpeed = 10.2f;
+        [SerializeField] private float minFireCooldown = 0.42f;
+        [SerializeField] private float maxPredictionWeight = 0.85f;
+        [SerializeField] private float maxDodgeBiasLead = 3.2f;
+
         private Rigidbody2D _rb;
         private Health _health;
         private CombatStatusEffects _statusEffects;
@@ -123,26 +129,26 @@ namespace AdaptiveDuelArena.AI
                 return;
             }
 
-            // Progressive scaling across Levels 2-5 and continuing smoothly through infinite loop Levels 6+.
+            // Fair progressive scaling across Levels 2-5 and infinite Levels 6+ with strict Difficulty Caps.
             float earlySteps = Mathf.Min(_currentLevel - 1, 4);
             float loopSteps = Mathf.Max(0, _currentLevel - 5);
-            _effectiveSpeed = Mathf.Min(12.6f, baseMoveSpeed + 0.65f * earlySteps + 0.25f * loopSteps);
-            _effectiveFireCooldown = Mathf.Max(0.30f, baseFireCooldown - 0.11f * earlySteps - 0.025f * loopSteps);
+            _effectiveSpeed = Mathf.Min(maxMoveSpeed, baseMoveSpeed + 0.55f * earlySteps + 0.18f * loopSteps);
+            _effectiveFireCooldown = Mathf.Max(minFireCooldown, baseFireCooldown - 0.09f * earlySteps - 0.02f * loopSteps);
 
-            // Enable velocity prediction + directional dodge trap from Level 2 onward.
-            _predictionWeight = Mathf.Clamp(0.55f + 0.12f * earlySteps + 0.03f * loopSteps, 0.55f, 0.98f);
+            // Enable velocity prediction + directional dodge trap from Level 2 onward (capped so player skill always wins).
+            _predictionWeight = Mathf.Clamp(0.50f + 0.08f * earlySteps + 0.02f * loopSteps, 0.50f, maxPredictionWeight);
             float biasStrength = Mathf.Abs(_memory.dodgeLeftPercent - 50f) / 50f;
             _dodgeBiasLeadDistance = _memory.DominantDodgeSign != 0
-                ? Mathf.Min(4.2f, (1.6f + 0.45f * earlySteps + 0.15f * loopSteps) * Mathf.Clamp01(biasStrength * 1.8f))
+                ? Mathf.Min(maxDodgeBiasLead, (1.4f + 0.38f * earlySteps + 0.12f * loopSteps) * Mathf.Clamp01(biasStrength * 1.8f))
                 : 0f;
 
-            // Counter the player's range habit.
+            // Counter the player's range habit while respecting the speed cap.
             string rangeTactic;
             if (_memory.PrefersFarRange)
             {
                 _useRushMode = true;
-                _preferredDistance = 5.2f;
-                _effectiveSpeed += 1.15f;
+                _preferredDistance = 5.5f;
+                _effectiveSpeed = Mathf.Min(maxMoveSpeed, _effectiveSpeed + 0.75f);
                 rangeTactic = "Gap-Close Rush";
             }
             else if (_memory.PrefersCloseRange)

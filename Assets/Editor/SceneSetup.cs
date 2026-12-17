@@ -9,8 +9,12 @@ using AdaptiveDuelArena.UI;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem.UI;
+#endif
 
 namespace AdaptiveDuelArena.EditorTools
 {
@@ -41,15 +45,17 @@ namespace AdaptiveDuelArena.EditorTools
             // 2. Clean any previously auto-generated objects to make repeated runs idempotent.
             CleanupPreviousBuild();
 
-            // 3. Configure Main Camera + CameraFollow (preserving existing URP components/lights).
+            // 3. Configure Main Camera + CameraFollow and Unity 6 EventSystem.
             CameraFollow cameraFollow = SetupMainCamera();
+            EnsureEventSystem();
 
-            // 4. Create GameManager with ArenaGenerator, PlayerPatternTracker, PowerUpSpawner, DuelHUD, and DuelGameManager.
+            // 4. Create GameManager with ArenaGenerator, PlayerPatternTracker, PowerUpSpawner, DuelHUD, DuelMenuOverlay, and DuelGameManager.
             GameObject managerObj = new GameObject("GameManager");
             ArenaGenerator arenaGenerator = managerObj.AddComponent<ArenaGenerator>();
             PlayerPatternTracker patternTracker = managerObj.AddComponent<PlayerPatternTracker>();
             PowerUpSpawner powerUpSpawner = managerObj.AddComponent<PowerUpSpawner>();
             DuelHUD duelHud = managerObj.AddComponent<DuelHUD>();
+            DuelMenuOverlay menuOverlay = managerObj.AddComponent<DuelMenuOverlay>();
             DuelGameManager gameManager = managerObj.AddComponent<DuelGameManager>();
 
             WireArenaSprites(arenaGenerator, sprites);
@@ -62,11 +68,12 @@ namespace AdaptiveDuelArena.EditorTools
             // 6. Wire CameraFollow target to the Player.
             WireCameraTarget(cameraFollow, player.transform);
 
-            // 7. Build the top HUD Canvas (Level, Player/AI HP, Dash bar, AI Memory, Active Power-Up) and wire DuelHUD.
+            // 7. Build the top HUD Canvas and Menu Overlay Canvas (Start / Name, How to Play, Top 5 Game Over).
             BuildAndWireHUD(duelHud, sprites.whiteUi, arenaGenerator.CurrentArenaName);
+            BuildAndWireMenuOverlay(menuOverlay, sprites.whiteUi);
 
             // 8. Wire all scene references onto DuelGameManager so Play Mode reuses them cleanly.
-            WireGameManager(gameManager, arenaGenerator, patternTracker, powerUpSpawner, duelHud, cameraFollow, player, aiBoss);
+            WireGameManager(gameManager, arenaGenerator, patternTracker, powerUpSpawner, duelHud, menuOverlay, cameraFollow, player, aiBoss);
 
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             Selection.activeGameObject = managerObj;
@@ -74,11 +81,10 @@ namespace AdaptiveDuelArena.EditorTools
             EditorUtility.DisplayDialog(
                 "Adaptive Duel Arena",
                 "Scene built and wired successfully!\n\n" +
-                "• 5 Cycling Handcrafted Arenas (Starting on Cyber Nexus)\n" +
-                "• Randomized Single-Slot Power-Ups, Clone Decoy & Traps\n" +
-                "• CameraFollow with Screen Shake & Hit-Flash Feedback\n" +
-                "• Player & Power-Up Aware Adaptive AI Boss\n" +
-                "• Top HUD (HP, Level, AI Memory, Active Power-Up Timers)\n\n" +
+                "• Start / Player Name Screen + How to Play Popup\n" +
+                "• Top 5 High Score Leaderboard & Fair AI Difficulty Caps\n" +
+                "• 5 Cycling Handcrafted Arenas + Power-Ups, Clone & Traps\n" +
+                "• Unity 6 EventSystem (InputSystemUIInputModule) Ready\n\n" +
                 "Press Ctrl+S to save the scene, then press Play.",
                 "OK"
             );
@@ -215,7 +221,7 @@ namespace AdaptiveDuelArena.EditorTools
 
         private static void CleanupPreviousBuild()
         {
-            string[] managedRoots = { "GameManager", "Player", "AdaptiveAI_Boss", "DuelHUD_Canvas" };
+            string[] managedRoots = { "GameManager", "Player", "AdaptiveAI_Boss", "DuelHUD_Canvas", "DuelMenuOverlay_Canvas" };
             Scene activeScene = SceneManager.GetActiveScene();
             GameObject[] roots = activeScene.GetRootGameObjects();
 
@@ -251,6 +257,28 @@ namespace AdaptiveDuelArena.EditorTools
             CameraFollow follow = cam.GetComponent<CameraFollow>();
             if (follow == null) follow = cam.gameObject.AddComponent<CameraFollow>();
             return follow;
+        }
+
+        // Ensures a Unity 6 Input System compatible EventSystem exists for all UI buttons and input fields.
+        private static void EnsureEventSystem()
+        {
+            EventSystem existing = Object.FindAnyObjectByType<EventSystem>();
+            GameObject esObj = existing != null ? existing.gameObject : new GameObject("EventSystem");
+            if (existing == null) esObj.AddComponent<EventSystem>();
+
+#if ENABLE_INPUT_SYSTEM
+            StandaloneInputModule legacy = esObj.GetComponent<StandaloneInputModule>();
+            if (legacy != null) Object.DestroyImmediate(legacy);
+            if (esObj.GetComponent<InputSystemUIInputModule>() == null)
+            {
+                esObj.AddComponent<InputSystemUIInputModule>();
+            }
+#else
+            if (esObj.GetComponent<StandaloneInputModule>() == null)
+            {
+                esObj.AddComponent<StandaloneInputModule>();
+            }
+#endif
         }
 
         private static void WireArenaSprites(ArenaGenerator generator, SpriteAssets sprites)
@@ -609,12 +637,74 @@ namespace AdaptiveDuelArena.EditorTools
             panelObj.SetActive(false);
         }
 
+        private static void BuildAndWireMenuOverlay(DuelMenuOverlay overlay, Sprite whiteSprite)
+        {
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+
+            GameObject canvasObj = new GameObject("DuelMenuOverlay_Canvas");
+            Canvas canvas = canvasObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 120;
+
+            CanvasScaler scaler = canvasObj.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            canvasObj.AddComponent<GraphicRaycaster>();
+
+            DuelMenuOverlay.BuildOverlayHierarchy(
+                canvasObj.transform,
+                whiteSprite,
+                font,
+                out Text liveScoreText,
+                out Text bestRecordHudText,
+                out GameObject startPanel,
+                out InputField playerNameInput,
+                out Text startBestText,
+                out Text startProfileHintText,
+                out Button startButton,
+                out Button startHowToPlayButton,
+                out GameObject howToPlayPanel,
+                out Button closeHowToPlayButton,
+                out GameObject gameOverPanel,
+                out GameObject newRecordBadge,
+                out Text gameOverSummaryText,
+                out Text leaderboardText,
+                out Button newGameButton,
+                out Button gameOverHowToPlayButton,
+                out Button resetScoresButton
+            );
+
+            SerializedObject so = new SerializedObject(overlay);
+            so.FindProperty("liveScoreText").objectReferenceValue = liveScoreText;
+            so.FindProperty("bestRecordHudText").objectReferenceValue = bestRecordHudText;
+            so.FindProperty("startPanel").objectReferenceValue = startPanel;
+            so.FindProperty("playerNameInput").objectReferenceValue = playerNameInput;
+            so.FindProperty("startBestText").objectReferenceValue = startBestText;
+            so.FindProperty("startProfileHintText").objectReferenceValue = startProfileHintText;
+            so.FindProperty("startButton").objectReferenceValue = startButton;
+            so.FindProperty("startHowToPlayButton").objectReferenceValue = startHowToPlayButton;
+            so.FindProperty("howToPlayPanel").objectReferenceValue = howToPlayPanel;
+            so.FindProperty("closeHowToPlayButton").objectReferenceValue = closeHowToPlayButton;
+            so.FindProperty("gameOverPanel").objectReferenceValue = gameOverPanel;
+            so.FindProperty("newRecordBadge").objectReferenceValue = newRecordBadge;
+            so.FindProperty("gameOverSummaryText").objectReferenceValue = gameOverSummaryText;
+            so.FindProperty("leaderboardText").objectReferenceValue = leaderboardText;
+            so.FindProperty("newGameButton").objectReferenceValue = newGameButton;
+            so.FindProperty("gameOverHowToPlayButton").objectReferenceValue = gameOverHowToPlayButton;
+            so.FindProperty("resetScoresButton").objectReferenceValue = resetScoresButton;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
         private static void WireGameManager(
             DuelGameManager gameManager,
             ArenaGenerator arenaGenerator,
             PlayerPatternTracker patternTracker,
             PowerUpSpawner powerUpSpawner,
             DuelHUD duelHud,
+            DuelMenuOverlay menuOverlay,
             CameraFollow cameraFollow,
             PlayerController player,
             AdaptiveAI aiBoss)
@@ -624,6 +714,7 @@ namespace AdaptiveDuelArena.EditorTools
             so.FindProperty("patternTracker").objectReferenceValue = patternTracker;
             so.FindProperty("powerUpSpawner").objectReferenceValue = powerUpSpawner;
             so.FindProperty("duelHud").objectReferenceValue = duelHud;
+            so.FindProperty("menuOverlay").objectReferenceValue = menuOverlay;
             so.FindProperty("cameraFollow").objectReferenceValue = cameraFollow;
             so.FindProperty("scenePlayer").objectReferenceValue = player;
             so.FindProperty("sceneAI").objectReferenceValue = aiBoss;

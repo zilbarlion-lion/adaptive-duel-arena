@@ -6,7 +6,7 @@
 - **Genre:** 2D Top-Down Tactical Action / Boss Duel
 - **Engine & Language:** Unity 6 (URP 2D, New Input System), C#
 - **Visual Direction:** Clean Cyber/Sci-Fi Arenas with per-map color palettes, procedural sprite badges, hit-flash, screen shake, and burst VFX
-- **Current Milestone:** Phase 2 — Power-Ups, Clone Decoys, Traps, 5 Cycling Arenas & Game Feel
+- **Current Milestone:** Phase 3 — Player Name Prompt, Top 5 Leaderboard, Fair AI Difficulty Caps & In-Game How to Play Guide
 
 ---
 
@@ -20,8 +20,8 @@ The codebase is split into modular namespaces under `Assets/Scripts/` with zero 
 | **Combat** | `Health.cs`, `Projectile.cs`, `CombatEffects.cs` | Event-driven HP/Shield/Heal system, team-aware projectiles (zero friendly fire with Clones), `HitFlash` feedback, and lightweight procedural `SimpleVfxBurst` rings/sparks. |
 | **Player** | `PlayerController.cs` | 8-directional movement via Unity 6 Input System (`InputBridge`), mouse aim, rapid fire (with 2× damage tint), Spacebar dash, and full status effect integration. |
 | **AI** | `PlayerPatternTracker.cs`, `AdaptiveAI.cs` | Real-time behavioral profiling + multi-level adaptive boss that actively seeks positive power-ups, avoids negative traps, reacts to Player Clones, and scales infinitely past Level 6+. |
-| **UI** | `DuelHUD.cs` | Top HUD displaying current level & arena name, Player/AI HP bars, Dash gauge, live **AI Memory** readout, and active Power-Up/Trap countdown timer bars. |
-| **Core & Editor** | `DuelGameManager.cs`, `InputBridge.cs`, `Assets/Editor/SceneSetup.cs` | Stateless Unity 6 Input bridge, level progression loop, and one-click `Tools -> Build Adaptive Duel Arena` scene generator. |
+| **UI** | `DuelHUD.cs`, `DuelMenuOverlay.cs` | Top HUD (level/arena badge, HP bars, dash gauge, AI Memory, active Power-Up timers), bottom-left Live Score & Best Record pill, Start/Name modal, How to Play popup, and Game Over Top 5 leaderboard with Reset Scores. |
+| **Core & Editor** | `DuelGameManager.cs`, `HighScoreManager.cs`, `InputBridge.cs`, `Assets/Editor/SceneSetup.cs` | Stateless Unity 6 Input bridge, JSON `PlayerPrefs` Top 5 & fair player style profile persistence, scoring loop, and one-click `Tools -> Build Adaptive Duel Arena` scene & `EventSystem` generator. |
 
 ---
 
@@ -50,6 +50,8 @@ AdaptiveAI Brain (Level 2+: Dodge-Lead Prediction + Rush/Kite + Power-Up Seek / 
    `CloneUnit` shares a `CombatTeam` faction ID with its summoner (Player or AI), orbits and flanks the opponent autonomously, fires support bolts, and distracts enemy aim while cleanly expiring with visual flicker and burst VFX.
 4. **5 Handcrafted Arenas + Infinite Palette-Shifted Cycling:**  
    Built distinct tactical geometry (split cross bunker, parallel corridors, octagonal obstacle ring, asymmetric L-fortresses, grand diamond sanctum) that loops seamlessly from Level 6 onward with HSV-shifted palettes and continuous AI difficulty scaling.
+5. **Fair Adaptive Memory & Top 5 Playstyle Leaderboard:**  
+   Every New Game strictly resets Level 1 AI difficulty to a fair baseline—even when returning under the same player name—while enforcing balanced Difficulty Caps (speed, fire rate, prediction, HP) at higher levels. PlayerPrefs JSON persistence tracks Top 5 scores alongside AI-detected playstyle titles (`Sniper`, `Aggressive`, `Dodger`, `Tactician`).
 
 ---
 

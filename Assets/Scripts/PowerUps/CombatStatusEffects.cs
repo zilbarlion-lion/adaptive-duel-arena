@@ -1,3 +1,4 @@
+using System;
 using AdaptiveDuelArena.Arena;
 using AdaptiveDuelArena.Combat;
 using UnityEngine;
@@ -30,6 +31,8 @@ namespace AdaptiveDuelArena.PowerUps
 
         private SpriteRenderer _auraRenderer;
         private CloneUnit _activeClone;
+
+        public event Action<PowerUpType, bool> OnPowerUpApplied;
 
         public bool HasHudEffect => _hasActiveEffect || _instantBannerTimer > 0f;
         public string ActiveEffectName => _activeName;
@@ -106,6 +109,7 @@ namespace AdaptiveDuelArena.PowerUps
         public void ApplyPowerUp(PowerUpType type)
         {
             PowerUpDescriptor info = PowerUpCatalog.Get(type);
+            OnPowerUpApplied?.Invoke(type, info.IsPositive);
 
             switch (type)
             {
@@ -171,7 +175,7 @@ namespace AdaptiveDuelArena.PowerUps
                 Destroy(_activeClone.gameObject);
             }
 
-            Vector2 offset = Random.insideUnitCircle.normalized * 1.8f;
+            Vector2 offset = UnityEngine.Random.insideUnitCircle.normalized * 1.8f;
             if (offset.sqrMagnitude < 0.2f) offset = Vector2.up * 1.8f;
 
             GameObject cloneObj = new GameObject(_isBoss ? "AI_Clone" : "Player_Clone");

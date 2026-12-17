@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Adaptive Duel Arena — Development Roadmap</title>
+  <title>Adaptive Duel Arena — Roadmap &amp; How to Play</title>
   <style>
     :root {
       --bg: #080d18;
@@ -54,7 +54,7 @@
 
     h1 { font-size: clamp(28px, 4vw, 40px); font-weight: 800; letter-spacing: -0.02em; }
 
-    .subtitle { color: var(--muted); margin-top: 6px; max-width: 660px; font-size: 15px; }
+    .subtitle { color: var(--muted); margin-top: 6px; max-width: 680px; font-size: 15px; }
 
     .pill {
       display: inline-flex;
@@ -115,6 +115,13 @@
       margin-bottom: 36px;
     }
 
+    .guide-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 18px;
+      margin-bottom: 36px;
+    }
+
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -164,7 +171,21 @@
       border: 1px solid rgba(147, 167, 200, 0.25);
     }
 
+    .badge.good {
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--emerald);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .badge.trap {
+      background: rgba(251, 113, 133, 0.14);
+      color: var(--rose);
+      border: 1px solid rgba(251, 113, 133, 0.38);
+    }
+
     .card h3 { font-size: 17px; font-weight: 700; }
+
+    .card p { font-size: 13.8px; color: var(--muted); }
 
     .card ul {
       list-style: none;
@@ -177,10 +198,31 @@
 
     .card ul li::before { content: "▸"; color: var(--cyan); margin-right: 8px; font-weight: 700; }
 
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .mini-tag {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .mini-tag.good { border-color: rgba(52, 211, 153, 0.45); color: #86efac; }
+    .mini-tag.trap { border-color: rgba(251, 113, 133, 0.45); color: #fda4af; }
+
     .controls-strip {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
       gap: 18px;
+      margin-bottom: 36px;
     }
 
     .info-box {
@@ -213,6 +255,23 @@
 
     code { font-family: Consolas, monospace; color: var(--cyan); font-size: 13px; }
 
+    .doc-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 12px;
+    }
+
+    .doc-links a {
+      color: var(--cyan);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .doc-links a:hover { text-decoration: underline; }
+
     footer { margin-top: 40px; text-align: center; font-size: 12.5px; color: var(--muted); }
   </style>
 </head>
@@ -223,17 +282,17 @@
         <div class="eyebrow">Unity 6 (URP 2D) • Portfolio Project</div>
         <h1>Adaptive Duel Arena</h1>
         <p class="subtitle">
-          A tactical cyber-arena boss dueler featuring 5 handcrafted cycling maps, randomized single-slot power-ups &amp; traps, clone decoys, and an AI that learns your combat habits.
+          A tactical cyber-arena boss dueler featuring 5 handcrafted cycling maps, randomized single-slot power-ups &amp; traps, Top 5 leaderboards, and a fair adaptive AI that reads your habits.
         </p>
       </div>
       <div class="pill">
         <span class="pill-dot"></span>
-        Phase 2 Complete
+        Phase 3 Complete
       </div>
     </header>
 
     <!-- AI Learning Flow SVG Diagram -->
-    <div class="section-title"><span></span>Adaptive AI Learning &amp; Arena Decision Loop</div>
+    <div class="section-title"><span></span>Adaptive AI Learning &amp; Fair Scaling Architecture</div>
     <section class="diagram-card">
       <div class="svg-wrap">
         <svg viewBox="0 0 1040 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Adaptive AI Learning Flow Diagram">
@@ -265,16 +324,16 @@
           <text x="395" y="70" text-anchor="middle" fill="#34d399" font-size="11" font-weight="700" letter-spacing="1.2">REAL-TIME ANALYTICS</text>
           <text x="395" y="96" text-anchor="middle" fill="#e6eefb" font-size="16" font-weight="700">Pattern Tracker</text>
           <text x="395" y="120" text-anchor="middle" fill="#93a7c8" font-size="12">Dodge Bias (Left / Right %)</text>
-          <text x="395" y="140" text-anchor="middle" fill="#93a7c8" font-size="12">Range Habit (Far / Close %)</text>
+          <text x="395" y="140" text-anchor="middle" fill="#93a7c8" font-size="12">Range Habit + Style Title</text>
 
           <!-- Arrow 2 -> 3 -->
           <line x1="504" y1="104" x2="552" y2="104" stroke="#22d3ee" stroke-width="2.5" marker-end="url(#arrow-cyan)" />
 
           <!-- Node 3: AI Brain -->
           <rect x="560" y="40" width="208" height="128" rx="14" fill="url(#node-grad)" stroke="#fb7185" stroke-width="2" />
-          <text x="664" y="70" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="700" letter-spacing="1.2">TACTICAL BRAIN</text>
+          <text x="664" y="70" text-anchor="middle" fill="#fb7185" font-size="11" font-weight="700" letter-spacing="1.2">FAIR TACTICAL BRAIN</text>
           <text x="664" y="96" text-anchor="middle" fill="#e6eefb" font-size="16" font-weight="700">AI Brain</text>
-          <text x="664" y="120" text-anchor="middle" fill="#93a7c8" font-size="12">Commits Memory Snapshot</text>
+          <text x="664" y="120" text-anchor="middle" fill="#93a7c8" font-size="12">Lv.1 Always Fair Reset</text>
           <text x="664" y="140" text-anchor="middle" fill="#93a7c8" font-size="12">Seeks Buffs • Dodges Traps</text>
 
           <!-- Arrow 3 -> 4 -->
@@ -282,22 +341,105 @@
 
           <!-- Node 4: Next Level Behavior -->
           <rect x="824" y="40" width="196" height="128" rx="14" fill="url(#node-grad)" stroke="#a78bfa" stroke-width="2" />
-          <text x="922" y="70" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="700" letter-spacing="1.2">INFINITE EVOLUTION</text>
+          <text x="922" y="70" text-anchor="middle" fill="#a78bfa" font-size="11" font-weight="700" letter-spacing="1.2">CAPPED EVOLUTION</text>
           <text x="922" y="96" text-anchor="middle" fill="#e6eefb" font-size="16" font-weight="700">Next Level Behavior</text>
           <text x="922" y="120" text-anchor="middle" fill="#93a7c8" font-size="12">Dodge-Lead + Rush / Kite</text>
-          <text x="922" y="140" text-anchor="middle" fill="#93a7c8" font-size="12">5 Arenas + Infinite Loop</text>
+          <text x="922" y="140" text-anchor="middle" fill="#93a7c8" font-size="12">Difficulty Cap + Top 5 Score</text>
 
           <!-- Feedback loop arrow -->
           <path d="M 922 168 L 922 232 L 125 232 L 125 176" fill="none" stroke="#a78bfa" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arrow-violet)" />
-          <rect x="330" y="216" width="380" height="30" rx="15" fill="#0f172a" stroke="#36507d" stroke-width="1.2" />
+          <rect x="306" y="216" width="428" height="30" rx="15" fill="#0f172a" stroke="#36507d" stroke-width="1.2" />
           <text x="520" y="235" text-anchor="middle" fill="#c4b5fd" font-size="12" font-weight="600">
-            5 Cycling Arenas (Palette Shift on Lv 6+) + Live HUD Memory &amp; Buff Timers
+            5 Cycling Arenas (Palette Shift Lv.6+) + Top 5 Leaderboard &amp; Live HUD
           </text>
         </svg>
       </div>
       <p class="diagram-caption">
-        Every completed stage commits a weighted memory snapshot (70% latest stage + 30% history) and advances to the next handcrafted arena layout.
+        Every New Game resets AI difficulty cleanly to Level 1 baseline; as you climb stages, the boss adapts to your habits up to a fair Difficulty Cap.
       </p>
+    </section>
+
+    <!-- How to Play & Game Mechanics Full Guide -->
+    <div class="section-title"><span></span>How to Play &amp; Game Mechanics</div>
+    <section class="guide-grid">
+      <article class="card">
+        <div class="card-top">
+          <span class="phase-tag">01 • Goal &amp; Progression</span>
+          <span class="badge done">5 Maps + Loop</span>
+        </div>
+        <h3>Objective &amp; Arena Cycle</h3>
+        <p>
+          Enter your name, step into the duel, and eliminate the Adaptive AI Boss to advance. Each level loads a distinct handcrafted arena with its own tactical geometry and lighting palette:
+        </p>
+        <ul>
+          <li><strong>Lv.1 Cyber Nexus:</strong> Split central cross bunker &amp; corner shield wings.</li>
+          <li><strong>Lv.2 Twin Corridors:</strong> Parallel horizontal lanes &amp; choke gates.</li>
+          <li><strong>Lv.3 Neon Citadel:</strong> Segmented octagonal obstacle ring around a core kill-zone.</li>
+          <li><strong>Lv.4 Split Foundry:</strong> Asymmetric L-fortresses &amp; angled foundry ribs.</li>
+          <li><strong>Lv.5 Sovereign Sanctum:</strong> Grand diamond inner ring &amp; four outer L-bastions.</li>
+          <li><strong>Lv.6+ Infinite Loop:</strong> Cycles through all 5 maps with fresh HSV palette shifts while continuing to challenge your reflexes.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-top">
+          <span class="phase-tag">02 • Controls</span>
+          <span class="badge done">Unity 6 Input System</span>
+        </div>
+        <h3>Controls &amp; Mobility</h3>
+        <p>
+          Full 360° mouse aiming paired with responsive 8-directional movement and a cooldown-gated dash for dodging predictive boss volleys.
+        </p>
+        <div class="kbd-row" style="margin-top: 4px;">
+          <span><kbd>W A S D</kbd> or <kbd>Arrows</kbd> Move (8-way)</span>
+          <span><kbd>Mouse</kbd> Aim Turret</span>
+          <span><kbd>Left Click</kbd> Rapid Fire</span>
+          <span><kbd>Space</kbd> Dash / Sprint (brief invulnerability)</span>
+        </div>
+        <ul style="margin-top: 6px;">
+          <li>Watch the mint <strong>Dash Bar</strong> directly under your HP bar to time evasive dashes.</li>
+          <li>Use cover pillars to break line-of-sight when the boss switches into Rush or Multi-Shot modes.</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="card-top">
+          <span class="phase-tag">03 • Arena Pickups</span>
+          <span class="badge good">1 Active at a Time</span>
+        </div>
+        <h3>Randomized Power-Ups &amp; Traps</h3>
+        <p>
+          Only <strong>one</strong> pickup spawns in an open spot every <strong>8–15 seconds</strong> after the previous one is taken or expires (<strong>10s</strong> shrinking timer ring on the floor). Both you and the AI contest positive buffs and steer away from traps!
+        </p>
+        <div style="font-size: 12.5px; font-weight: 700; color: var(--emerald); margin-top: 2px;">POSITIVE BUFFS (Glowing Round Orbs)</div>
+        <div class="tag-row">
+          <span class="mini-tag good">Clone Decoy (9s allied shooter)</span>
+          <span class="mini-tag good">Extra Health (+30 HP)</span>
+          <span class="mini-tag good">Double Damage (2× bolts)</span>
+          <span class="mini-tag good">Speed Boost</span>
+          <span class="mini-tag good">Energy Shield</span>
+        </div>
+        <div style="font-size: 12.5px; font-weight: 700; color: var(--rose); margin-top: 6px;">HAZARD TRAPS (Red/Purple Warning Diamonds)</div>
+        <div class="tag-row">
+          <span class="mini-tag trap">Reverse Controls (5s)</span>
+          <span class="mini-tag trap">Slow Trap (5.5s)</span>
+          <span class="mini-tag trap">Self-Damage (-22 HP)</span>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-top">
+          <span class="phase-tag">04 • Scoring &amp; Fairness</span>
+          <span class="badge done">Top 5 Saved</span>
+        </div>
+        <h3>High Score, Titles &amp; Fair AI</h3>
+        <ul>
+          <li><strong>Score Formula:</strong> <code>+15</code> per hit landed • <code>+50</code> per positive power-up • <code>+200 × Level</code> on stage clear • <code>+2 × Remaining HP</code> bonus.</li>
+          <li><strong>Local Top 5 Leaderboard:</strong> Saved automatically in <code>PlayerPrefs</code> (JSON) with Player Name, Level, Score, and AI-assigned playstyle title (<em>Sniper, Shadow Sniper, Aggressive, Blitz Rusher, Dodger, Tactician</em>).</li>
+          <li><strong>Live Record Corner:</strong> Always displays <code>Best: [Name] - Lv.X | Score</code> in the bottom-left corner, plus a <strong>Reset Scores</strong> option on Game Over.</li>
+          <li><strong>Fair Adaptive Memory:</strong> Your saved player profile only recognizes your playstyle title. Every New Game resets Level 1 AI to fair baseline stats, and high levels obey a strict <strong>Difficulty Cap</strong> so skilled players can always climb further.</li>
+        </ul>
+      </article>
     </section>
 
     <!-- Phase Cards -->
@@ -325,25 +467,26 @@
         </div>
         <h3>Power-Ups, 5 Cycling Maps &amp; Feel</h3>
         <ul>
-          <li>Single-slot Power-Ups (8–15s spawn, 10s map timer): <strong>Clone</strong>, <strong>+HP</strong>, <strong>2× DMG</strong>, <strong>Speed</strong>, <strong>Shield</strong></li>
-          <li>Hazard traps (<strong>Reverse</strong>, <strong>Slow</strong>, <strong>Self-Damage</strong>) + AI seek/avoid logic</li>
+          <li>Single-slot Power-Ups (8–15s spawn, 10s map timer) &amp; Clone Decoy</li>
+          <li>Hazard traps + AI seek/avoid logic &amp; Clone target distraction</li>
           <li>5 handcrafted arenas + infinite Level 6+ palette-shifted loop</li>
-          <li>Hit-flash, camera screen shake, procedural VFX bursts &amp; HUD timers</li>
-          <li>Full Unity 6 Input System &amp; zero-static-field analyzer safety</li>
+          <li>Hit-flash, screen shake, procedural VFX bursts &amp; HUD timers</li>
+          <li>Unity 6 Input System &amp; zero-static-field analyzer safety</li>
         </ul>
       </article>
 
-      <article class="card">
+      <article class="card done">
         <div class="card-top">
           <span class="phase-tag">Phase 3</span>
-          <span class="badge planned">Planned</span>
+          <span class="badge done">Completed</span>
         </div>
-        <h3>Audio, Deeper AI &amp; Telemetry</h3>
+        <h3>Player Profiles, Top 5 &amp; Fair AI</h3>
         <ul>
-          <li>Synthesized sci-fi SFX &amp; dynamic arena intensity audio</li>
-          <li>Track cover-hugging habits &amp; power-up greed metrics</li>
-          <li>Post-match AI Report summarizing how the boss read you</li>
-          <li>Persistent JSON profile saving across sessions</li>
+          <li>Start / Player Name modal + in-game <strong>How to Play</strong> popup</li>
+          <li>Score formula + JSON <strong>Top 5 Leaderboard</strong> with style titles</li>
+          <li>Corner Best HUD, Game Over summary &amp; Reset High Scores</li>
+          <li>Guaranteed fair Level 1 AI reset + balanced Difficulty Caps</li>
+          <li>Complete How to Play &amp; Game Mechanics guide in docs</li>
         </ul>
       </article>
 
@@ -352,39 +495,39 @@
           <span class="phase-tag">Phase 4</span>
           <span class="badge planned">Planned</span>
         </div>
-        <h3>Polish &amp; Portfolio Release</h3>
+        <h3>Audio, Polish &amp; Showcase Build</h3>
         <ul>
-          <li>Main menu, pause overlay, and difficulty presets</li>
-          <li>Custom high-detail sprite overrides in <code>Assets/Sprites/</code></li>
-          <li>WebGL / Windows showcase build export</li>
+          <li>Synthesized sci-fi SFX &amp; dynamic arena music intensity</li>
+          <li>Pause menu, volume controls, and custom sprite overrides</li>
+          <li>WebGL / Windows portfolio showcase build export</li>
           <li>Gameplay trailer GIFs &amp; final architectural write-up</li>
         </ul>
       </article>
     </section>
 
     <!-- Quick Reference Strip -->
-    <div class="section-title"><span></span>Quick Unity Wiring &amp; Controls</div>
+    <div class="section-title"><span></span>Quick Unity Wiring</div>
     <section class="controls-strip">
       <div class="info-box">
         <h4>One-Click Scene Setup</h4>
         <p style="font-size: 13.5px; color: var(--muted);">
-          In Unity, click <code>Tools -&gt; Build Adaptive Duel Arena</code>, save with <kbd>Ctrl+S</kbd>, and press <strong>Play</strong>. All 5 arenas, Power-Up Spawner, AI awareness, VFX, and HUD wire automatically.
+          In Unity 6, click <code>Tools -&gt; Build Adaptive Duel Arena</code>, save with <kbd>Ctrl+S</kbd>, and press <strong>Play</strong>. All 5 arenas, Power-Up Spawner, Start/Name screen, How to Play popup, Top 5 Game Over modal, and Unity 6 <code>EventSystem</code> wire automatically.
         </p>
       </div>
       <div class="info-box">
-        <h4>Player Controls (Unity 6 Input System)</h4>
-        <div class="kbd-row">
-          <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
-          <span><kbd>Mouse</kbd> Aim</span>
-          <span><kbd>LMB</kbd> Rapid Fire</span>
-          <span><kbd>Space</kbd> Dash</span>
-          <span><kbd>R</kbd> Restart</span>
+        <h4>Project Documentation</h4>
+        <p style="font-size: 13.5px; color: var(--muted);">
+          Explore the technical breakdown and repository overview using relative links:
+        </p>
+        <div class="doc-links" style="justify-content: flex-start; margin-top: 8px;">
+          <a href="portfolio/PORTFOLIO.md">Portfolio Case Study (PORTFOLIO.md)</a>
+          <a href="../README.md">Project README (README.md)</a>
         </div>
       </div>
     </section>
 
     <footer>
-      Adaptive Duel Arena • Roadmap updated for Phase 2 (Power-Ups, 5 Cycling Arenas &amp; Game Feel)
+      Adaptive Duel Arena • Updated for Phase 3 (Player Name, Top 5 Leaderboard, Fair AI Caps &amp; How to Play Guide)
     </footer>
   </div>
 </body>

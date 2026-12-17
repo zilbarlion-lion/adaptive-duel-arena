@@ -9,7 +9,9 @@ A 2D Top-Down tactical arena dueler built in **Unity 6 (URP 2D, C#)** where you 
   - **Hazard Traps:** `Reverse Controls`, `Slow Trap`, and `Self-Damage (-22 HP)` marked with distinct red/violet warning diamond badges.
 - **Adaptive & Power-Up Aware AI:** Tracks your range preference and relative Left/Right dodge bias, adapts aiming/spacing each level, actively seeks positive power-ups, avoids negative traps, and reacts to Player Clones.
 - **Crisp Game Feel & Live HUD:** Hit-flash, camera screen shake, procedural VFX bursts on spawn/pickup/hit, live **AI Memory** readout, and draining **Active Power-Up** timer bars.
-- **Unity 6 Ready:** Full New Input System support (`InputBridge`), zero mutable static fields (`UAL0010`/`UAL0013` clean), and one-click `Tools -> Build Adaptive Duel Arena` Editor setup.
+- **Player Name Prompt, How to Play & Top 5 Leaderboard:** Enter your name before each duel (auto-remembers last player), open the built-in **How to Play** guide popup anytime from Start or Game Over, track live score & corner `Best:` record, and compete for the local JSON **Top 5** with AI-assigned playstyle titles (`Sniper`, `Aggressive`, `Dodger`, `Tactician`) and one-click Reset Scores.
+- **Fair Adaptive AI & Difficulty Caps:** Level 1 always resets AI speed and reaction to fair baseline difficulty on every New Game (even with the same player name), while high levels enforce balanced speed/fire-rate/prediction caps so skill always wins.
+- **Unity 6 Ready:** Full New Input System support (`InputBridge` + `InputSystemUIInputModule`), zero `CS0618` / `UAL0010` / `UAL0013` warnings, and one-click `Tools -> Build Adaptive Duel Arena` Editor setup.
 
 ## Project Structure
 ```text
@@ -24,8 +26,8 @@ Adaptive Duel Arena/
 │       ├── Combat/      # Health, Projectile, CombatEffects (HitFlash, SimpleVfxBurst, CombatTeam)
 │       ├── Player/      # PlayerController
 │       ├── AI/          # PlayerPatternTracker, AdaptiveAI
-│       ├── UI/          # DuelHUD (HP, Dash, AI Memory, Active Power-Up timers)
-│       └── Core/        # DuelGameManager, InputBridge
+│       ├── UI/          # DuelHUD, DuelMenuOverlay (Start/Name, How to Play, Top 5 Game Over)
+│       └── Core/        # DuelGameManager, HighScoreManager, InputBridge
 └── docs/
     ├── roadmap.html             # Visual phase roadmap & AI learning flow SVG
     └── portfolio/PORTFOLIO.md   # Portfolio breakdown & technical highlights

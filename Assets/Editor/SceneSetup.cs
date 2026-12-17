@@ -1,6 +1,7 @@
 using System.IO;
 using AdaptiveDuelArena.AI;
 using AdaptiveDuelArena.Arena;
+using AdaptiveDuelArena.Audio;
 using AdaptiveDuelArena.Combat;
 using AdaptiveDuelArena.Core;
 using AdaptiveDuelArena.Player;
@@ -49,11 +50,12 @@ namespace AdaptiveDuelArena.EditorTools
             CameraFollow cameraFollow = SetupMainCamera();
             EnsureEventSystem();
 
-            // 4. Create GameManager with ArenaGenerator, PlayerPatternTracker, PowerUpSpawner, DuelHUD, DuelMenuOverlay, and DuelGameManager.
+            // 4. Create GameManager with ArenaGenerator, PlayerPatternTracker, PowerUpSpawner, SoundManager, DuelHUD, DuelMenuOverlay, and DuelGameManager.
             GameObject managerObj = new GameObject("GameManager");
             ArenaGenerator arenaGenerator = managerObj.AddComponent<ArenaGenerator>();
             PlayerPatternTracker patternTracker = managerObj.AddComponent<PlayerPatternTracker>();
             PowerUpSpawner powerUpSpawner = managerObj.AddComponent<PowerUpSpawner>();
+            SoundManager soundManager = managerObj.AddComponent<SoundManager>();
             DuelHUD duelHud = managerObj.AddComponent<DuelHUD>();
             DuelMenuOverlay menuOverlay = managerObj.AddComponent<DuelMenuOverlay>();
             DuelGameManager gameManager = managerObj.AddComponent<DuelGameManager>();
@@ -68,12 +70,12 @@ namespace AdaptiveDuelArena.EditorTools
             // 6. Wire CameraFollow target to the Player.
             WireCameraTarget(cameraFollow, player.transform);
 
-            // 7. Build the top HUD Canvas and Menu Overlay Canvas (Start / Name, How to Play, Top 5 Game Over).
+            // 7. Build the top HUD Canvas and Menu Overlay Canvas (Start, Pause, How to Play, Top 5 Game Over, Mute SFX).
             BuildAndWireHUD(duelHud, sprites.whiteUi, arenaGenerator.CurrentArenaName);
             BuildAndWireMenuOverlay(menuOverlay, sprites.whiteUi);
 
             // 8. Wire all scene references onto DuelGameManager so Play Mode reuses them cleanly.
-            WireGameManager(gameManager, arenaGenerator, patternTracker, powerUpSpawner, duelHud, menuOverlay, cameraFollow, player, aiBoss);
+            WireGameManager(gameManager, arenaGenerator, patternTracker, powerUpSpawner, soundManager, duelHud, menuOverlay, cameraFollow, player, aiBoss);
 
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             Selection.activeGameObject = managerObj;
@@ -81,10 +83,10 @@ namespace AdaptiveDuelArena.EditorTools
             EditorUtility.DisplayDialog(
                 "Adaptive Duel Arena",
                 "Scene built and wired successfully!\n\n" +
-                "• Start / Player Name Screen + How to Play Popup\n" +
-                "• Top 5 High Score Leaderboard & Fair AI Difficulty Caps\n" +
-                "• 5 Cycling Handcrafted Arenas + Power-Ups, Clone & Traps\n" +
-                "• Unity 6 EventSystem (InputSystemUIInputModule) Ready\n\n" +
+                "• Procedural Cyber SFX (SoundManager) + Mute [M] + Pause [Esc]\n" +
+                "• Limited Power-Ups (Max 4/Level) + Bright RED Hazard Traps\n" +
+                "• Start / Name Screen, How to Play Popup & Top 5 Leaderboard\n" +
+                "• 5 Cycling Handcrafted Arenas + Fair AI Difficulty Caps\n\n" +
                 "Press Ctrl+S to save the scene, then press Play.",
                 "OK"
             );
@@ -660,12 +662,18 @@ namespace AdaptiveDuelArena.EditorTools
                 font,
                 out Text liveScoreText,
                 out Text bestRecordHudText,
+                out Button muteHudButton,
+                out Text muteHudButtonText,
                 out GameObject startPanel,
                 out InputField playerNameInput,
                 out Text startBestText,
                 out Text startProfileHintText,
                 out Button startButton,
                 out Button startHowToPlayButton,
+                out GameObject pausePanel,
+                out Button resumeButton,
+                out Button pauseHowToPlayButton,
+                out Button pauseNewGameButton,
                 out GameObject howToPlayPanel,
                 out Button closeHowToPlayButton,
                 out GameObject gameOverPanel,
@@ -680,12 +688,18 @@ namespace AdaptiveDuelArena.EditorTools
             SerializedObject so = new SerializedObject(overlay);
             so.FindProperty("liveScoreText").objectReferenceValue = liveScoreText;
             so.FindProperty("bestRecordHudText").objectReferenceValue = bestRecordHudText;
+            so.FindProperty("muteHudButton").objectReferenceValue = muteHudButton;
+            so.FindProperty("muteHudButtonText").objectReferenceValue = muteHudButtonText;
             so.FindProperty("startPanel").objectReferenceValue = startPanel;
             so.FindProperty("playerNameInput").objectReferenceValue = playerNameInput;
             so.FindProperty("startBestText").objectReferenceValue = startBestText;
             so.FindProperty("startProfileHintText").objectReferenceValue = startProfileHintText;
             so.FindProperty("startButton").objectReferenceValue = startButton;
             so.FindProperty("startHowToPlayButton").objectReferenceValue = startHowToPlayButton;
+            so.FindProperty("pausePanel").objectReferenceValue = pausePanel;
+            so.FindProperty("resumeButton").objectReferenceValue = resumeButton;
+            so.FindProperty("pauseHowToPlayButton").objectReferenceValue = pauseHowToPlayButton;
+            so.FindProperty("pauseNewGameButton").objectReferenceValue = pauseNewGameButton;
             so.FindProperty("howToPlayPanel").objectReferenceValue = howToPlayPanel;
             so.FindProperty("closeHowToPlayButton").objectReferenceValue = closeHowToPlayButton;
             so.FindProperty("gameOverPanel").objectReferenceValue = gameOverPanel;
@@ -703,6 +717,7 @@ namespace AdaptiveDuelArena.EditorTools
             ArenaGenerator arenaGenerator,
             PlayerPatternTracker patternTracker,
             PowerUpSpawner powerUpSpawner,
+            SoundManager soundManager,
             DuelHUD duelHud,
             DuelMenuOverlay menuOverlay,
             CameraFollow cameraFollow,
@@ -713,6 +728,7 @@ namespace AdaptiveDuelArena.EditorTools
             so.FindProperty("arenaGenerator").objectReferenceValue = arenaGenerator;
             so.FindProperty("patternTracker").objectReferenceValue = patternTracker;
             so.FindProperty("powerUpSpawner").objectReferenceValue = powerUpSpawner;
+            so.FindProperty("soundManager").objectReferenceValue = soundManager;
             so.FindProperty("duelHud").objectReferenceValue = duelHud;
             so.FindProperty("menuOverlay").objectReferenceValue = menuOverlay;
             so.FindProperty("cameraFollow").objectReferenceValue = cameraFollow;

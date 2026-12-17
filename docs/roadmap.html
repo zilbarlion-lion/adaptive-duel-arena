@@ -287,7 +287,7 @@
       </div>
       <div class="pill">
         <span class="pill-dot"></span>
-        Phase 3 Complete
+        Phase 4 — Audio &amp; Polish Ready
       </div>
     </header>
 
@@ -395,6 +395,8 @@
           <span><kbd>Mouse</kbd> Aim Turret</span>
           <span><kbd>Left Click</kbd> Rapid Fire</span>
           <span><kbd>Space</kbd> Dash / Sprint (brief invulnerability)</span>
+          <span><kbd>Esc</kbd> Pause Menu</span>
+          <span><kbd>M</kbd> Mute / Unmute SFX</span>
         </div>
         <ul style="margin-top: 6px;">
           <li>Watch the mint <strong>Dash Bar</strong> directly under your HP bar to time evasive dashes.</li>
@@ -405,13 +407,13 @@
       <article class="card">
         <div class="card-top">
           <span class="phase-tag">03 • Arena Pickups</span>
-          <span class="badge good">1 Active at a Time</span>
+          <span class="badge good">Max 4 / Level • 1 Active</span>
         </div>
-        <h3>Randomized Power-Ups &amp; Traps</h3>
+        <h3>Limited Power-Ups &amp; RED Traps</h3>
         <p>
-          Only <strong>one</strong> pickup spawns in an open spot every <strong>8–15 seconds</strong> after the previous one is taken or expires (<strong>10s</strong> shrinking timer ring on the floor). Both you and the AI contest positive buffs and steer away from traps!
+          Only <strong>one</strong> pickup appears at a time (up to <strong>4 per level</strong>, every <strong>8–15s</strong>, lasting <strong>10s</strong> on the floor). Both you and the AI race for positive orbs and steer away from RED traps!
         </p>
-        <div style="font-size: 12.5px; font-weight: 700; color: var(--emerald); margin-top: 2px;">POSITIVE BUFFS (Glowing Round Orbs)</div>
+        <div style="font-size: 12.5px; font-weight: 700; color: var(--emerald); margin-top: 2px;">POSITIVE BUFFS (Glowing Green / Blue / Gold Round Orbs — Grab Them!)</div>
         <div class="tag-row">
           <span class="mini-tag good">Clone Decoy (9s allied shooter)</span>
           <span class="mini-tag good">Extra Health (+30 HP)</span>
@@ -419,7 +421,7 @@
           <span class="mini-tag good">Speed Boost</span>
           <span class="mini-tag good">Energy Shield</span>
         </div>
-        <div style="font-size: 12.5px; font-weight: 700; color: var(--rose); margin-top: 6px;">HAZARD TRAPS (Red/Purple Warning Diamonds)</div>
+        <div style="font-size: 12.5px; font-weight: 700; color: var(--rose); margin-top: 6px;">NEGATIVE TRAPS (BRIGHT RED Warning Diamonds with ! / X — AVOID!)</div>
         <div class="tag-row">
           <span class="mini-tag trap">Reverse Controls (5s)</span>
           <span class="mini-tag trap">Slow Trap (5.5s)</span>
@@ -490,17 +492,17 @@
         </ul>
       </article>
 
-      <article class="card">
+      <article class="card done">
         <div class="card-top">
           <span class="phase-tag">Phase 4</span>
-          <span class="badge planned">Planned</span>
+          <span class="badge done">Completed</span>
         </div>
-        <h3>Audio, Polish &amp; Showcase Build</h3>
+        <h3>Cyber SFX, Pause &amp; Polish</h3>
         <ul>
-          <li>Synthesized sci-fi SFX &amp; dynamic arena music intensity</li>
-          <li>Pause menu, volume controls, and custom sprite overrides</li>
-          <li>WebGL / Windows portfolio showcase build export</li>
-          <li>Gameplay trailer GIFs &amp; final architectural write-up</li>
+          <li>Procedural Sci-Fi <code>SoundManager</code> (laser, dash, hit, buff, RED trap buzz, fanfare)</li>
+          <li>In-game Pause menu (<code>Esc</code>) &amp; persistent Mute button (<code>M</code>)</li>
+          <li>Capped Power-Ups per level (max 4) + unmistakable bright RED trap silhouettes</li>
+          <li>Ready for portfolio screenshots &amp; WebGL / Windows showcase build</li>
         </ul>
       </article>
     </section>
@@ -527,7 +529,7 @@
     </section>
 
     <footer>
-      Adaptive Duel Arena • Updated for Phase 3 (Player Name, Top 5 Leaderboard, Fair AI Caps &amp; How to Play Guide)
+      Adaptive Duel Arena • Updated for Phase 4 (Procedural Cyber SFX, Pause/Mute, Limited Power-Ups &amp; Bright RED Traps)
     </footer>
   </div>
 </body>

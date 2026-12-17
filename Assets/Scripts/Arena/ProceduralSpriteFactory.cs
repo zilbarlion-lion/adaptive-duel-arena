@@ -318,8 +318,8 @@ namespace AdaptiveDuelArena.Arena
 
             Vector2 center = new Vector2(size * 0.5f, size * 0.5f);
             float outerR = size * 0.44f;
-            Color darkCore = isTrap ? new Color(0.14f, 0.03f, 0.10f, 1f) : new Color(0.05f, 0.11f, 0.18f, 1f);
-            Color symbolColor = isTrap ? new Color(1f, 0.88f, 0.35f, 1f) : Color.white;
+            Color darkCore = isTrap ? new Color(0.24f, 0.02f, 0.03f, 1f) : new Color(0.05f, 0.11f, 0.18f, 1f);
+            Color symbolColor = isTrap ? new Color(1f, 0.95f, 0.85f, 1f) : Color.white;
 
             for (int y = 0; y < size; y++)
             {

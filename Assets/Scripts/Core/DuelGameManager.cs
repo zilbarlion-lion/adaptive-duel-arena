@@ -1,6 +1,7 @@
 using System.Collections;
 using AdaptiveDuelArena.AI;
 using AdaptiveDuelArena.Arena;
+using AdaptiveDuelArena.Audio;
 using AdaptiveDuelArena.Combat;
 using AdaptiveDuelArena.Player;
 using AdaptiveDuelArena.PowerUps;
@@ -37,6 +38,7 @@ namespace AdaptiveDuelArena.Core
         [SerializeField] private ArenaGenerator arenaGenerator;
         [SerializeField] private PlayerPatternTracker patternTracker;
         [SerializeField] private PowerUpSpawner powerUpSpawner;
+        [SerializeField] private SoundManager soundManager;
         [SerializeField] private DuelHUD duelHud;
         [SerializeField] private DuelMenuOverlay menuOverlay;
         [SerializeField] private CameraFollow cameraFollow;
@@ -50,6 +52,7 @@ namespace AdaptiveDuelArena.Core
         private ArenaGenerator _arenaGenerator;
         private PlayerPatternTracker _patternTracker;
         private PowerUpSpawner _powerUpSpawner;
+        private SoundManager _soundManager;
         private DuelHUD _hud;
         private DuelMenuOverlay _menuOverlay;
         private Camera _mainCamera;
@@ -67,18 +70,32 @@ namespace AdaptiveDuelArena.Core
         private string _activePlayerName = "Player";
         private PlayerStyleProfile _loadedProfile;
         private bool _isAwaitingStart;
+        private bool _isPaused;
         private bool _isTransitioning;
         private bool _isGameOver;
 
         private void Start()
         {
+            Time.timeScale = 1f;
             BootstrapSystems();
             PrepareStartScreen();
         }
 
         private void Update()
         {
-            // Keep R shortcut active only when Game Over modal is shown and player is not typing in a text field.
+            // Mute toggle (M) works anytime outside the player name input modal.
+            if (!_isAwaitingStart && InputBridge.WasMutePressedThisFrame())
+            {
+                HandleToggleMuteRequested();
+            }
+
+            // Pause toggle (Esc) during active combat.
+            if (!_isAwaitingStart && !_isGameOver && !_isTransitioning && InputBridge.WasPausePressedThisFrame())
+            {
+                SetPaused(!_isPaused);
+            }
+
+            // Keep R shortcut active only when Game Over modal is not open.
             if (_isGameOver && (_menuOverlay == null || !_menuOverlay.IsModalOpen) && InputBridge.WasRestartPressedThisFrame())
             {
                 PrepareStartScreen();
@@ -87,6 +104,7 @@ namespace AdaptiveDuelArena.Core
 
         private void OnDestroy()
         {
+            Time.timeScale = 1f;
             if (_playerHealth != null)
             {
                 _playerHealth.OnDied -= HandlePlayerDied;
@@ -101,11 +119,17 @@ namespace AdaptiveDuelArena.Core
             {
                 _playerStatus.OnPowerUpApplied -= HandlePlayerPowerUpApplied;
             }
+            if (_aiStatus != null)
+            {
+                _aiStatus.OnPowerUpApplied -= HandleAIPowerUpApplied;
+            }
             if (_menuOverlay != null)
             {
                 _menuOverlay.OnStartGameRequested -= HandleStartGameRequested;
+                _menuOverlay.OnResumeRequested -= HandleResumeRequested;
                 _menuOverlay.OnNewGameRequested -= HandleNewGameRequested;
                 _menuOverlay.OnResetHighScoresRequested -= HandleResetHighScoresRequested;
+                _menuOverlay.OnToggleMuteRequested -= HandleToggleMuteRequested;
             }
         }
 
@@ -123,6 +147,10 @@ namespace AdaptiveDuelArena.Core
             _powerUpSpawner = powerUpSpawner != null ? powerUpSpawner : GetComponent<PowerUpSpawner>();
             if (_powerUpSpawner == null) _powerUpSpawner = gameObject.AddComponent<PowerUpSpawner>();
 
+            _soundManager = soundManager != null ? soundManager : GetComponent<SoundManager>();
+            if (_soundManager == null) _soundManager = gameObject.AddComponent<SoundManager>();
+            _soundManager.InitializeIfNeeded();
+
             _hud = duelHud != null ? duelHud : GetComponent<DuelHUD>();
             if (_hud == null) _hud = gameObject.AddComponent<DuelHUD>();
 
@@ -133,10 +161,12 @@ namespace AdaptiveDuelArena.Core
             _powerUpSpawner.Initialize(_arenaGenerator, _player.transform, _ai.transform);
             _hud.Initialize(_player, _playerHealth, _aiHealth, _patternTracker, _ai, _playerStatus, _aiStatus);
 
-            _menuOverlay.Initialize();
+            _menuOverlay.Initialize(_soundManager);
             _menuOverlay.OnStartGameRequested += HandleStartGameRequested;
+            _menuOverlay.OnResumeRequested += HandleResumeRequested;
             _menuOverlay.OnNewGameRequested += HandleNewGameRequested;
             _menuOverlay.OnResetHighScoresRequested += HandleResetHighScoresRequested;
+            _menuOverlay.OnToggleMuteRequested += HandleToggleMuteRequested;
         }
 
         private void SetupCamera()
@@ -180,7 +210,7 @@ namespace AdaptiveDuelArena.Core
             EnsureComponent<HitFlash>(playerObj);
             _playerStatus = EnsureComponent<CombatStatusEffects>(playerObj);
             _player = EnsureComponent<PlayerController>(playerObj);
-            _player.Initialize(_mainCamera, _patternTracker);
+            _player.Initialize(_mainCamera, _patternTracker, _soundManager);
             _playerHealth.OnDied += HandlePlayerDied;
             _playerHealth.OnDamaged += HandlePlayerDamaged;
 
@@ -208,6 +238,7 @@ namespace AdaptiveDuelArena.Core
             _playerStatus.Configure(_ai.transform, teamId: 0, isBoss: false);
             _playerStatus.OnPowerUpApplied += HandlePlayerPowerUpApplied;
             _aiStatus.Configure(_player.transform, teamId: 1, isBoss: true);
+            _aiStatus.OnPowerUpApplied += HandleAIPowerUpApplied;
         }
 
         private GameObject CreateProceduralDuelist(
@@ -239,6 +270,8 @@ namespace AdaptiveDuelArena.Core
         private void PrepareStartScreen()
         {
             StopAllCoroutines();
+            Time.timeScale = 1f;
+            _isPaused = false;
             _isAwaitingStart = true;
             _isTransitioning = false;
             _isGameOver = false;
@@ -290,6 +323,34 @@ namespace AdaptiveDuelArena.Core
             PrepareStartScreen();
         }
 
+        private void HandleResumeRequested()
+        {
+            SetPaused(false);
+        }
+
+        private void HandleToggleMuteRequested()
+        {
+            if (_soundManager == null) return;
+            bool muted = _soundManager.ToggleMute();
+            _menuOverlay?.UpdateMuteDisplay(muted);
+        }
+
+        private void SetPaused(bool paused)
+        {
+            _isPaused = paused;
+            Time.timeScale = paused ? 0f : 1f;
+            _player?.SetInputEnabled(!paused);
+
+            if (paused)
+            {
+                _menuOverlay?.ShowPauseMenu();
+            }
+            else
+            {
+                _menuOverlay?.HideAllModals();
+            }
+        }
+
         private void HandleResetHighScoresRequested()
         {
             HighScoreManager.ResetHighScores();
@@ -321,7 +382,7 @@ namespace AdaptiveDuelArena.Core
 
             // Start fresh observation for this level while handing prior committed memory to the AI.
             _patternTracker.BeginLevel(_player.transform, _ai.transform, resetCommittedMemory: resetMemory);
-            _ai.ConfigureForLevel(_currentLevel, _patternTracker.CommittedMemory, _player, _powerUpSpawner);
+            _ai.ConfigureForLevel(_currentLevel, _patternTracker.CommittedMemory, _player, _powerUpSpawner, _soundManager);
             _powerUpSpawner.BeginLevel();
 
             _player.SetInputEnabled(true);
@@ -342,11 +403,13 @@ namespace AdaptiveDuelArena.Core
         private void HandlePlayerDamaged(float _)
         {
             _cameraFollow?.TriggerShake(intensity: 0.24f, duration: 0.13f);
+            _soundManager?.PlayHit(isPlayerHit: true);
         }
 
         private void HandleAIDamaged(float _)
         {
             _cameraFollow?.TriggerShake(intensity: 0.11f, duration: 0.08f);
+            _soundManager?.PlayHit(isPlayerHit: false);
             if (!_isAwaitingStart && !_isTransitioning && !_isGameOver)
             {
                 AddScore(pointsPerHit);
@@ -355,16 +418,23 @@ namespace AdaptiveDuelArena.Core
 
         private void HandlePlayerPowerUpApplied(PowerUpType _, bool isPositive)
         {
+            _soundManager?.PlayPowerUp(isPositive);
             if (isPositive && !_isAwaitingStart && !_isTransitioning && !_isGameOver)
             {
                 AddScore(pointsPerPositivePowerUp);
             }
         }
 
+        private void HandleAIPowerUpApplied(PowerUpType _, bool isPositive)
+        {
+            _soundManager?.PlayPowerUp(isPositive);
+        }
+
         private void HandleAIDied()
         {
             if (_isTransitioning || _isGameOver || _isAwaitingStart) return;
             _isTransitioning = true;
+            _soundManager?.PlayLevelClear();
 
             _player.SetInputEnabled(false);
             _ai.SetCombatActive(false);
@@ -390,6 +460,7 @@ namespace AdaptiveDuelArena.Core
         {
             if (_isTransitioning || _isGameOver || _isAwaitingStart) return;
             _isGameOver = true;
+            _soundManager?.PlayGameOver();
 
             _player.SetInputEnabled(false);
             _ai.SetCombatActive(false);

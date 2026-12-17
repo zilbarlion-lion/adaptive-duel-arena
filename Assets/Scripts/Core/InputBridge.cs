@@ -71,5 +71,25 @@ namespace AdaptiveDuelArena.Core
             return Input.GetKeyDown(KeyCode.R);
 #endif
         }
+
+        public static bool WasPausePressedThisFrame()
+        {
+#if ENABLE_INPUT_SYSTEM
+            Keyboard kb = Keyboard.current;
+            return kb != null && kb.escapeKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.Escape);
+#endif
+        }
+
+        public static bool WasMutePressedThisFrame()
+        {
+#if ENABLE_INPUT_SYSTEM
+            Keyboard kb = Keyboard.current;
+            return kb != null && kb.mKey.wasPressedThisFrame;
+#else
+            return Input.GetKeyDown(KeyCode.M);
+#endif
+        }
     }
 }

@@ -6,7 +6,7 @@
 - **Genre:** 2D Top-Down Tactical Action / Boss Duel
 - **Engine & Language:** Unity 6 (URP 2D, New Input System), C#
 - **Visual Direction:** Clean Cyber/Sci-Fi Arenas with per-map color palettes, procedural sprite badges, hit-flash, screen shake, and burst VFX
-- **Current Milestone:** Phase 3 — Player Name Prompt, Top 5 Leaderboard, Fair AI Difficulty Caps & In-Game How to Play Guide
+- **Current Milestone:** Phase 4 — Procedural Cyber SFX, Pause Menu, Limited Power-Ups & Bright RED Hazard Traps
 
 ---
 
@@ -16,7 +16,8 @@ The codebase is split into modular namespaces under `Assets/Scripts/` with zero 
 | Module | Script(s) | Responsibility |
 | :--- | :--- | :--- |
 | **Arena** | `ArenaGenerator.cs`, `CameraFollow.cs`, `ProceduralSpriteFactory.cs` | 5 handcrafted arena layouts (*Cyber Nexus, Twin Corridors, Neon Citadel, Split Foundry, Sovereign Sanctum*) with unique palettes/lighting, infinite Level 6+ palette-shifted looping, clear-point spawn queries, and bounded `SmoothDamp` camera + screen shake. |
-| **PowerUps** | `PowerUpType.cs`, `PowerUpItem.cs`, `PowerUpSpawner.cs`, `CombatStatusEffects.cs`, `CloneUnit.cs` | Single-slot randomized power-up spawner (8–15s cooldown, 10s map lifetime) supporting positive buffs (**Clone Decoy**, **Extra Health**, **Double Damage x2**, **Speed Boost**, **Energy Shield**) and warning traps (**Reverse Controls**, **Slow Trap**, **Self-Damage**). |
+| **PowerUps** | `PowerUpType.cs`, `PowerUpItem.cs`, `PowerUpSpawner.cs`, `CombatStatusEffects.cs`, `CloneUnit.cs` | Single-slot randomized power-up spawner capped at **max 4 per level** (8–15s cooldown, 10s map lifetime): glowing positive orbs (**Clone Decoy**, **Extra Health**, **Double Damage x2**, **Speed Boost**, **Energy Shield**) vs. unmistakable **BRIGHT RED** warning diamond traps (**Reverse Controls**, **Slow Trap**, **Self-Damage**). |
+| **Audio** | `SoundManager.cs` | Pure C# procedural Sci-Fi SFX synthesizer (player/AI shots, dash whoosh, hits, ascending buff chime, warning trap buzz, stage clear, game over, UI clicks) with persistent Mute toggle (`M` / HUD button). |
 | **Combat** | `Health.cs`, `Projectile.cs`, `CombatEffects.cs` | Event-driven HP/Shield/Heal system, team-aware projectiles (zero friendly fire with Clones), `HitFlash` feedback, and lightweight procedural `SimpleVfxBurst` rings/sparks. |
 | **Player** | `PlayerController.cs` | 8-directional movement via Unity 6 Input System (`InputBridge`), mouse aim, rapid fire (with 2× damage tint), Spacebar dash, and full status effect integration. |
 | **AI** | `PlayerPatternTracker.cs`, `AdaptiveAI.cs` | Real-time behavioral profiling + multi-level adaptive boss that actively seeks positive power-ups, avoids negative traps, reacts to Player Clones, and scales infinitely past Level 6+. |

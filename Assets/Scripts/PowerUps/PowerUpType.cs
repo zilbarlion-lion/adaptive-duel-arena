@@ -95,27 +95,28 @@ namespace AdaptiveDuelArena.PowerUps
                         iconKind: 3
                     );
 
+                // All negative traps share an unmistakable danger-RED color scheme for instant readability.
                 case PowerUpType.ReverseControls:
                     return new PowerUpDescriptor(
-                        type, "REVERSE TRAP", false, 5.0f,
-                        new Color(0.62f, 0.12f, 0.74f, 1f),
-                        new Color(0.96f, 0.28f, 0.62f, 1f),
+                        type, "REVERSE TRAP (AVOID)", false, 5.0f,
+                        new Color(0.78f, 0.08f, 0.12f, 1f),
+                        new Color(1f, 0.22f, 0.22f, 1f),
                         iconKind: 4
                     );
 
                 case PowerUpType.SlowTrap:
                     return new PowerUpDescriptor(
-                        type, "SLOW TRAP", false, 5.5f,
-                        new Color(0.48f, 0.14f, 0.66f, 1f),
-                        new Color(0.88f, 0.30f, 0.95f, 1f),
+                        type, "SLOW TRAP (AVOID)", false, 5.5f,
+                        new Color(0.72f, 0.06f, 0.10f, 1f),
+                        new Color(1f, 0.26f, 0.20f, 1f),
                         iconKind: 4
                     );
 
                 default: // SelfDamage
                     return new PowerUpDescriptor(
                         type, "DAMAGE TRAP -22", false, 0f,
-                        new Color(0.76f, 0.10f, 0.18f, 1f),
-                        new Color(1f, 0.30f, 0.28f, 1f),
+                        new Color(0.84f, 0.07f, 0.10f, 1f),
+                        new Color(1f, 0.20f, 0.18f, 1f),
                         iconKind: 5
                     );
             }

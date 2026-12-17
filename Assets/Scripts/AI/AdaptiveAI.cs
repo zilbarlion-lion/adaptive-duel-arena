@@ -1,3 +1,4 @@
+using AdaptiveDuelArena.Audio;
 using AdaptiveDuelArena.Combat;
 using AdaptiveDuelArena.Player;
 using AdaptiveDuelArena.PowerUps;
@@ -40,6 +41,7 @@ namespace AdaptiveDuelArena.AI
         private CombatStatusEffects _statusEffects;
         private CombatStatusEffects _playerStatusEffects;
         private PowerUpSpawner _powerUpSpawner;
+        private SoundManager _soundManager;
         private Transform _playerTransform;
         private PlayerController _playerController;
 
@@ -84,7 +86,8 @@ namespace AdaptiveDuelArena.AI
             int level,
             PlayerPatternSnapshot previousMemory,
             PlayerController player,
-            PowerUpSpawner powerUpSpawner = null)
+            PowerUpSpawner powerUpSpawner = null,
+            SoundManager soundManager = null)
         {
             _currentLevel = Mathf.Max(1, level);
             _memory = previousMemory;
@@ -92,6 +95,7 @@ namespace AdaptiveDuelArena.AI
             _playerTransform = player != null ? player.transform : null;
             _playerStatusEffects = player != null ? player.GetComponent<CombatStatusEffects>() : null;
             _powerUpSpawner = powerUpSpawner;
+            _soundManager = soundManager;
             if (_statusEffects == null) _statusEffects = GetComponent<CombatStatusEffects>();
 
             _fireTimer = 0.9f;
@@ -378,6 +382,7 @@ namespace AdaptiveDuelArena.AI
         private void FireAttack(Vector2 aimDir)
         {
             _fireTimer = _effectiveFireCooldown;
+            _soundManager?.PlayAIShoot();
 
             // Level 1-2: Single focused shot; Level 3+: Adds a flanking trap shot toward dodge bias.
             SpawnBossProjectile(aimDir, projectileSpeed);

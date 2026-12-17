@@ -1,4 +1,5 @@
 using AdaptiveDuelArena.AI;
+using AdaptiveDuelArena.Audio;
 using AdaptiveDuelArena.Combat;
 using AdaptiveDuelArena.Core;
 using AdaptiveDuelArena.PowerUps;
@@ -35,6 +36,7 @@ namespace AdaptiveDuelArena.Player
         private SpriteRenderer _spriteRenderer;
         private HitFlash _hitFlash;
         private CombatStatusEffects _statusEffects;
+        private SoundManager _soundManager;
         private Camera _mainCamera;
         private PlayerPatternTracker _patternTracker;
 
@@ -66,10 +68,11 @@ namespace AdaptiveDuelArena.Player
             _rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
         }
 
-        public void Initialize(Camera mainCam, PlayerPatternTracker tracker)
+        public void Initialize(Camera mainCam, PlayerPatternTracker tracker, SoundManager soundManager = null)
         {
             _mainCamera = mainCam;
             _patternTracker = tracker;
+            _soundManager = soundManager;
             if (_hitFlash == null) _hitFlash = GetComponent<HitFlash>();
             if (_statusEffects == null) _statusEffects = GetComponent<CombatStatusEffects>();
             if (_spriteRenderer != null) _baseTint = _spriteRenderer.color;
@@ -192,6 +195,7 @@ namespace AdaptiveDuelArena.Player
 
             // Feed attack range data into the live pattern tracker.
             _patternTracker?.RecordPlayerAttack(transform.position);
+            _soundManager?.PlayPlayerShoot(isBoosted);
         }
 
         private void TriggerDash()
@@ -207,6 +211,7 @@ namespace AdaptiveDuelArena.Player
 
             // Record dodge side (Left / Right relative to the AI) for adaptive learning.
             _patternTracker?.RecordPlayerDash(transform.position, _dashDirection);
+            _soundManager?.PlayDash();
         }
 
         private void UpdateDashVisuals()

@@ -4,9 +4,10 @@ A 2D Top-Down tactical arena dueler built in **Unity 6 (URP 2D, C#)** where you 
 
 ## Key Features
 - **5 Handcrafted Arenas + Infinite Loop:** *Cyber Nexus*, *Twin Corridors*, *Neon Citadel*, *Split Foundry*, and *Sovereign Sanctum*—each with unique cover architecture (cross bunkers, corridors, octagonal rings, L-fortresses, diamond sanctum) and per-map color/lighting palettes. From Level 6 onward, maps cycle infinitely with fresh palette shifts and scaling AI intelligence.
-- **Randomized Single-Slot Power-Ups & Traps:** Only **one** pickup spawns at a time in an open arena spot (every 8–15s after the previous one is taken or expires after 10s):
-  - **Positive Buffs:** `Clone Decoy` (spawns an allied flanking clone for 9s), `Extra Health (+30 HP)`, `Double Damage (x2)`, `Speed Boost`, and `Energy Shield`.
-  - **Hazard Traps:** `Reverse Controls`, `Slow Trap`, and `Self-Damage (-22 HP)` marked with distinct red/violet warning diamond badges.
+- **Limited Randomized Power-Ups & Bright RED Traps:** Only **one** pickup spawns at a time (up to **4 per level**, every 8–15s, lasting 10s on the map):
+  - **Positive Buffs (Glowing Green/Blue/Gold Orbs):** `Clone Decoy` (spawns an allied flanking clone for 9s), `Extra Health (+30 HP)`, `Double Damage (x2)`, `Speed Boost`, and `Energy Shield`.
+  - **Negative Traps (BRIGHT RED Warning Diamonds — Avoid!):** `Reverse Controls`, `Slow Trap`, and `Self-Damage (-22 HP)`.
+- **Procedural Cyber SFX & Pause Menu:** Built-in synthesized Sci-Fi audio (`SoundManager.cs`) for shots, dashes, hits, buffs, trap warnings, stage clears, and UI clicks — plus an **`Esc` Pause menu** and persistent **`M` / HUD Mute button**.
 - **Adaptive & Power-Up Aware AI:** Tracks your range preference and relative Left/Right dodge bias, adapts aiming/spacing each level, actively seeks positive power-ups, avoids negative traps, and reacts to Player Clones.
 - **Crisp Game Feel & Live HUD:** Hit-flash, camera screen shake, procedural VFX bursts on spawn/pickup/hit, live **AI Memory** readout, and draining **Active Power-Up** timer bars.
 - **Player Name Prompt, How to Play & Top 5 Leaderboard:** Enter your name before each duel (auto-remembers last player), open the built-in **How to Play** guide popup anytime from Start or Game Over, track live score & corner `Best:` record, and compete for the local JSON **Top 5** with AI-assigned playstyle titles (`Sniper`, `Aggressive`, `Dodger`, `Tactician`) and one-click Reset Scores.
@@ -23,6 +24,7 @@ Adaptive Duel Arena/
 │   └── Scripts/
 │       ├── Arena/       # ArenaGenerator (5 cycling maps), CameraFollow, ProceduralSpriteFactory
 │       ├── PowerUps/    # PowerUpSpawner, PowerUpItem, PowerUpType, CombatStatusEffects, CloneUnit
+│       ├── Audio/       # SoundManager (procedural Sci-Fi SFX + Mute persistence)
 │       ├── Combat/      # Health, Projectile, CombatEffects (HitFlash, SimpleVfxBurst, CombatTeam)
 │       ├── Player/      # PlayerController
 │       ├── AI/          # PlayerPatternTracker, AdaptiveAI
@@ -43,6 +45,8 @@ Adaptive Duel Arena/
 - **Aim:** Mouse Cursor
 - **Shoot:** Left Mouse Button
 - **Dash / Dodge:** `Space`
+- **Pause Menu:** `Esc`
+- **Mute / Unmute SFX:** `M` (or bottom-right HUD button)
 - **Restart (on Defeat):** `R`
 
 ## Documentation

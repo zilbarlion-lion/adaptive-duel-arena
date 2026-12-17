@@ -9,7 +9,8 @@ namespace AdaptiveDuelArena.PowerUps
     /// </summary>
     public class PowerUpSpawner : MonoBehaviour
     {
-        [Header("Spawn Timing")]
+        [Header("Spawn Timing & Limit")]
+        [SerializeField] private int maxPowerUpsPerLevel = 4;
         [SerializeField] private float minSpawnDelay = 8f;
         [SerializeField] private float maxSpawnDelay = 15f;
         [SerializeField] private float initialLevelDelayMin = 5f;
@@ -22,9 +23,11 @@ namespace AdaptiveDuelArena.PowerUps
 
         private PowerUpItem _activeItem;
         private float _spawnCountdown;
+        private int _spawnedThisLevel;
         private bool _spawningEnabled;
 
         public PowerUpItem ActivePowerUp => _activeItem;
+        public int RemainingSpawnsThisLevel => Mathf.Max(0, maxPowerUpsPerLevel - _spawnedThisLevel);
 
         public void Initialize(ArenaGenerator arenaGenerator, Transform playerTransform, Transform aiTransform)
         {
@@ -36,7 +39,8 @@ namespace AdaptiveDuelArena.PowerUps
         public void BeginLevel()
         {
             ClearActiveItem();
-            _spawningEnabled = true;
+            _spawnedThisLevel = 0;
+            _spawningEnabled = maxPowerUpsPerLevel > 0;
             _spawnCountdown = Random.Range(initialLevelDelayMin, initialLevelDelayMax);
         }
 
@@ -58,6 +62,7 @@ namespace AdaptiveDuelArena.PowerUps
         private void Update()
         {
             if (!_spawningEnabled || _activeItem != null) return;
+            if (_spawnedThisLevel >= maxPowerUpsPerLevel) return;
 
             _spawnCountdown -= Time.deltaTime;
             if (_spawnCountdown <= 0f)
@@ -68,7 +73,7 @@ namespace AdaptiveDuelArena.PowerUps
 
         private void SpawnSinglePowerUp()
         {
-            if (_arenaGenerator == null) return;
+            if (_arenaGenerator == null || _spawnedThisLevel >= maxPowerUpsPerLevel) return;
 
             Vector2 avoidA = _playerTransform != null ? (Vector2)_playerTransform.position : Vector2.zero;
             Vector2 avoidB = _aiTransform != null ? (Vector2)_aiTransform.position : Vector2.zero;
@@ -76,6 +81,7 @@ namespace AdaptiveDuelArena.PowerUps
             Vector2 spawnPos = _arenaGenerator.GetRandomClearPoint(clearanceRadius: 1.5f, avoidA, avoidB);
             PowerUpType rolledType = PowerUpCatalog.RollRandomType();
 
+            _spawnedThisLevel++;
             GameObject go = new GameObject($"PowerUp_{rolledType}");
             go.transform.position = spawnPos;
 
@@ -90,7 +96,7 @@ namespace AdaptiveDuelArena.PowerUps
                 _activeItem = null;
             }
 
-            if (_spawningEnabled)
+            if (_spawningEnabled && _spawnedThisLevel < maxPowerUpsPerLevel)
             {
                 _spawnCountdown = Random.Range(minSpawnDelay, maxSpawnDelay);
             }

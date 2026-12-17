@@ -1,6 +1,7 @@
 using System;
 using System.Text;
 using AdaptiveDuelArena.Arena;
+using AdaptiveDuelArena.Audio;
 using AdaptiveDuelArena.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -17,9 +18,11 @@ namespace AdaptiveDuelArena.UI
     /// </summary>
     public class DuelMenuOverlay : MonoBehaviour
     {
-        [Header("Corner Score & Best HUD")]
+        [Header("Corner Score, Best & Audio HUD")]
         [SerializeField] private Text liveScoreText;
         [SerializeField] private Text bestRecordHudText;
+        [SerializeField] private Button muteHudButton;
+        [SerializeField] private Text muteHudButtonText;
 
         [Header("Start / Player Name Modal")]
         [SerializeField] private GameObject startPanel;
@@ -28,6 +31,12 @@ namespace AdaptiveDuelArena.UI
         [SerializeField] private Text startProfileHintText;
         [SerializeField] private Button startButton;
         [SerializeField] private Button startHowToPlayButton;
+
+        [Header("Pause Modal")]
+        [SerializeField] private GameObject pausePanel;
+        [SerializeField] private Button resumeButton;
+        [SerializeField] private Button pauseHowToPlayButton;
+        [SerializeField] private Button pauseNewGameButton;
 
         [Header("How to Play Popup")]
         [SerializeField] private GameObject howToPlayPanel;
@@ -43,23 +52,42 @@ namespace AdaptiveDuelArena.UI
         [SerializeField] private Button resetScoresButton;
 
         public event Action<string> OnStartGameRequested;
+        public event Action OnResumeRequested;
         public event Action OnNewGameRequested;
         public event Action OnResetHighScoresRequested;
+        public event Action OnToggleMuteRequested;
 
+        private enum HelpReturnTarget { Start, Pause, GameOver }
+
+        private SoundManager _soundManager;
         private bool _listenersBound;
-        private bool _returnToGameOverAfterHelp;
+        private HelpReturnTarget _helpReturnTarget = HelpReturnTarget.Start;
 
         public bool IsModalOpen =>
             (startPanel != null && startPanel.activeSelf) ||
+            (pausePanel != null && pausePanel.activeSelf) ||
             (howToPlayPanel != null && howToPlayPanel.activeSelf) ||
             (gameOverPanel != null && gameOverPanel.activeSelf);
 
-        public void Initialize()
+        public void Initialize(SoundManager soundManager = null)
         {
+            _soundManager = soundManager;
             EnsureEventSystemExists();
             EnsureOverlayUIExists();
             BindButtonListeners();
             RefreshBestHud();
+            UpdateMuteDisplay(_soundManager != null && _soundManager.IsMuted);
+        }
+
+        public void UpdateMuteDisplay(bool isMuted)
+        {
+            if (muteHudButtonText != null)
+            {
+                muteHudButtonText.text = isMuted ? "SFX: MUTED  [M]" : "SFX: ON  [M]";
+                muteHudButtonText.color = isMuted
+                    ? new Color(1f, 0.56f, 0.62f, 1f)
+                    : new Color(0.45f, 0.95f, 0.80f, 1f);
+            }
         }
 
         public void UpdateLiveScore(string playerName, int score)
@@ -83,6 +111,7 @@ namespace AdaptiveDuelArena.UI
             BindButtonListeners();
 
             if (gameOverPanel != null) gameOverPanel.SetActive(false);
+            if (pausePanel != null) pausePanel.SetActive(false);
             if (howToPlayPanel != null) howToPlayPanel.SetActive(false);
             if (startPanel != null) startPanel.SetActive(true);
 
@@ -95,9 +124,21 @@ namespace AdaptiveDuelArena.UI
             RefreshBestHud();
         }
 
+        public void ShowPauseMenu()
+        {
+            EnsureOverlayUIExists();
+            BindButtonListeners();
+
+            if (startPanel != null) startPanel.SetActive(false);
+            if (gameOverPanel != null) gameOverPanel.SetActive(false);
+            if (howToPlayPanel != null) howToPlayPanel.SetActive(false);
+            if (pausePanel != null) pausePanel.SetActive(true);
+        }
+
         public void HideAllModals()
         {
             if (startPanel != null) startPanel.SetActive(false);
+            if (pausePanel != null) pausePanel.SetActive(false);
             if (howToPlayPanel != null) howToPlayPanel.SetActive(false);
             if (gameOverPanel != null) gameOverPanel.SetActive(false);
         }
@@ -113,6 +154,7 @@ namespace AdaptiveDuelArena.UI
             BindButtonListeners();
 
             if (startPanel != null) startPanel.SetActive(false);
+            if (pausePanel != null) pausePanel.SetActive(false);
             if (howToPlayPanel != null) howToPlayPanel.SetActive(false);
             if (gameOverPanel != null) gameOverPanel.SetActive(true);
 
@@ -193,40 +235,62 @@ namespace AdaptiveDuelArena.UI
 
             if (startHowToPlayButton != null)
             {
-                startHowToPlayButton.onClick.AddListener(() => OpenHowToPlay(fromGameOver: false));
+                startHowToPlayButton.onClick.AddListener(() => { _soundManager?.PlayUiClick(); OpenHowToPlay(HelpReturnTarget.Start); });
+            }
+
+            if (resumeButton != null)
+            {
+                resumeButton.onClick.AddListener(() => { _soundManager?.PlayUiClick(); OnResumeRequested?.Invoke(); });
+            }
+
+            if (pauseHowToPlayButton != null)
+            {
+                pauseHowToPlayButton.onClick.AddListener(() => { _soundManager?.PlayUiClick(); OpenHowToPlay(HelpReturnTarget.Pause); });
+            }
+
+            if (pauseNewGameButton != null)
+            {
+                pauseNewGameButton.onClick.AddListener(() => { _soundManager?.PlayUiClick(); OnNewGameRequested?.Invoke(); });
             }
 
             if (gameOverHowToPlayButton != null)
             {
-                gameOverHowToPlayButton.onClick.AddListener(() => OpenHowToPlay(fromGameOver: true));
+                gameOverHowToPlayButton.onClick.AddListener(() => { _soundManager?.PlayUiClick(); OpenHowToPlay(HelpReturnTarget.GameOver); });
             }
 
             if (closeHowToPlayButton != null)
             {
-                closeHowToPlayButton.onClick.AddListener(CloseHowToPlay);
+                closeHowToPlayButton.onClick.AddListener(() => { _soundManager?.PlayUiClick(); CloseHowToPlay(); });
             }
 
             if (newGameButton != null)
             {
-                newGameButton.onClick.AddListener(() => OnNewGameRequested?.Invoke());
+                newGameButton.onClick.AddListener(() => { _soundManager?.PlayUiClick(); OnNewGameRequested?.Invoke(); });
             }
 
             if (resetScoresButton != null)
             {
-                resetScoresButton.onClick.AddListener(() => OnResetHighScoresRequested?.Invoke());
+                resetScoresButton.onClick.AddListener(() => { _soundManager?.PlayUiClick(); OnResetHighScoresRequested?.Invoke(); });
+            }
+
+            if (muteHudButton != null)
+            {
+                muteHudButton.onClick.AddListener(() => OnToggleMuteRequested?.Invoke());
             }
         }
 
         private void HandleStartClicked()
         {
+            _soundManager?.PlayUiClick();
             string entered = playerNameInput != null ? playerNameInput.text : "Player";
             OnStartGameRequested?.Invoke(HighScoreManager.SanitizePlayerName(entered));
         }
 
-        private void OpenHowToPlay(bool fromGameOver)
+        private void OpenHowToPlay(HelpReturnTarget returnTarget)
         {
-            _returnToGameOverAfterHelp = fromGameOver;
+            _helpReturnTarget = returnTarget;
             if (startPanel != null) startPanel.SetActive(false);
+            if (pausePanel != null) pausePanel.SetActive(false);
             if (gameOverPanel != null) gameOverPanel.SetActive(false);
             if (howToPlayPanel != null) howToPlayPanel.SetActive(true);
         }
@@ -234,13 +298,17 @@ namespace AdaptiveDuelArena.UI
         private void CloseHowToPlay()
         {
             if (howToPlayPanel != null) howToPlayPanel.SetActive(false);
-            if (_returnToGameOverAfterHelp)
+            switch (_helpReturnTarget)
             {
-                if (gameOverPanel != null) gameOverPanel.SetActive(true);
-            }
-            else
-            {
-                if (startPanel != null) startPanel.SetActive(true);
+                case HelpReturnTarget.Pause:
+                    if (pausePanel != null) pausePanel.SetActive(true);
+                    break;
+                case HelpReturnTarget.GameOver:
+                    if (gameOverPanel != null) gameOverPanel.SetActive(true);
+                    break;
+                default:
+                    if (startPanel != null) startPanel.SetActive(true);
+                    break;
             }
         }
 
@@ -279,7 +347,7 @@ namespace AdaptiveDuelArena.UI
         // Builds all overlay UI elements cleanly at runtime if SceneSetup hasn't pre-wired them.
         private void EnsureOverlayUIExists()
         {
-            if (startPanel != null && howToPlayPanel != null && gameOverPanel != null && bestRecordHudText != null)
+            if (startPanel != null && pausePanel != null && howToPlayPanel != null && gameOverPanel != null && muteHudButton != null)
             {
                 return;
             }
@@ -307,12 +375,18 @@ namespace AdaptiveDuelArena.UI
                 font,
                 out liveScoreText,
                 out bestRecordHudText,
+                out muteHudButton,
+                out muteHudButtonText,
                 out startPanel,
                 out playerNameInput,
                 out startBestText,
                 out startProfileHintText,
                 out startButton,
                 out startHowToPlayButton,
+                out pausePanel,
+                out resumeButton,
+                out pauseHowToPlayButton,
+                out pauseNewGameButton,
                 out howToPlayPanel,
                 out closeHowToPlayButton,
                 out gameOverPanel,
@@ -332,12 +406,18 @@ namespace AdaptiveDuelArena.UI
             Font font,
             out Text outLiveScoreText,
             out Text outBestHudText,
+            out Button outMuteBtn,
+            out Text outMuteBtnText,
             out GameObject outStartPanel,
             out InputField outNameInput,
             out Text outStartBestText,
             out Text outStartProfileHint,
             out Button outStartBtn,
             out Button outStartHelpBtn,
+            out GameObject outPausePanel,
+            out Button outResumeBtn,
+            out Button outPauseHelpBtn,
+            out Button outPauseNewGameBtn,
             out GameObject outHowToPlayPanel,
             out Button outCloseHelpBtn,
             out GameObject outGameOverPanel,
@@ -400,6 +480,35 @@ namespace AdaptiveDuelArena.UI
                 new Vector2(1f, 0f),
                 new Vector2(4f, 18f),
                 new Vector2(-36f, 22f),
+                font
+            );
+
+            // 1b. Compact Bottom-Right Audio Mute Toggle & Pause Hint.
+            RectTransform muteRect = CreatePanel(
+                "MuteHudButton",
+                canvasParent,
+                new Vector2(1f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(1f, 0f),
+                new Vector2(-24f, 20f),
+                new Vector2(190f, 44f),
+                new Color(0.05f, 0.09f, 0.16f, 0.86f),
+                whiteSprite
+            );
+            outMuteBtn = muteRect.gameObject.AddComponent<Button>();
+            outMuteBtn.targetGraphic = muteRect.GetComponent<Image>();
+            outMuteBtnText = CreateText(
+                "MuteHudLabel",
+                muteRect,
+                "SFX: ON  [M]",
+                14,
+                FontStyle.Bold,
+                TextAnchor.MiddleCenter,
+                new Color(0.45f, 0.95f, 0.80f, 1f),
+                Vector2.zero,
+                Vector2.one,
+                Vector2.zero,
+                Vector2.zero,
                 font
             );
 
@@ -549,6 +658,96 @@ namespace AdaptiveDuelArena.UI
                 font
             );
 
+            // 2b. Pause Modal (Esc during gameplay).
+            RectTransform pauseBackdrop = CreatePanel(
+                "PauseModal",
+                canvasParent,
+                Vector2.zero,
+                Vector2.one,
+                new Vector2(0.5f, 0.5f),
+                Vector2.zero,
+                Vector2.zero,
+                new Color(0.02f, 0.04f, 0.08f, 0.74f),
+                whiteSprite
+            );
+            outPausePanel = pauseBackdrop.gameObject;
+
+            RectTransform pauseCard = CreatePanel(
+                "PauseCard",
+                pauseBackdrop,
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f),
+                new Vector2(0.5f, 0.5f),
+                Vector2.zero,
+                new Vector2(460f, 340f),
+                new Color(0.05f, 0.09f, 0.16f, 0.98f),
+                whiteSprite
+            );
+
+            CreatePanel(
+                "PauseAccent",
+                pauseCard,
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(0.5f, 1f),
+                Vector2.zero,
+                new Vector2(0f, 4f),
+                new Color(0.18f, 0.86f, 0.98f, 1f),
+                whiteSprite
+            );
+
+            CreateText(
+                "PauseTitle",
+                pauseCard,
+                "PAUSED",
+                32,
+                FontStyle.Bold,
+                TextAnchor.MiddleCenter,
+                new Color(0.95f, 0.98f, 1f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0f, -52f),
+                new Vector2(400f, 42f),
+                font
+            );
+
+            outResumeBtn = CreateButton(
+                "ResumeButton",
+                pauseCard,
+                "RESUME  [ESC]",
+                new Vector2(0f, 32f),
+                new Vector2(280f, 52f),
+                new Color(0.12f, 0.76f, 0.92f, 1f),
+                new Color(0.03f, 0.08f, 0.14f, 1f),
+                whiteSprite,
+                font
+            );
+
+            outPauseHelpBtn = CreateButton(
+                "PauseHowToPlayButton",
+                pauseCard,
+                "HOW TO PLAY",
+                new Vector2(0f, -36f),
+                new Vector2(280f, 48f),
+                new Color(0.14f, 0.21f, 0.34f, 1f),
+                new Color(0.92f, 0.96f, 1f, 1f),
+                whiteSprite,
+                font
+            );
+
+            outPauseNewGameBtn = CreateButton(
+                "PauseNewGameButton",
+                pauseCard,
+                "NEW GAME / MENU",
+                new Vector2(0f, -104f),
+                new Vector2(280f, 48f),
+                new Color(0.32f, 0.14f, 0.20f, 1f),
+                new Color(1f, 0.86f, 0.90f, 1f),
+                whiteSprite,
+                font
+            );
+            outPausePanel.SetActive(false);
+
             // 3. How to Play Popup.
             RectTransform helpBackdrop = CreatePanel(
                 "HowToPlayModal",
@@ -606,12 +805,12 @@ namespace AdaptiveDuelArena.UI
                 "OBJECTIVE & 5 CYCLING ARENAS\n" +
                 "Defeat the Adaptive AI Boss to advance through 5 handcrafted arenas (Cyber Nexus, Twin Corridors, Neon Citadel, Split Foundry, Sovereign Sanctum). From Level 6+, maps loop infinitely with fresh color palettes and rising AI skill.\n\n" +
                 "CONTROLS\n" +
-                "• Move: W A S D or Arrow Keys     • Aim: Mouse Cursor     • Shoot: Left Mouse Button     • Dash / Sprint: Spacebar (short cooldown + brief invulnerability)\n\n" +
-                "RANDOMIZED POWER-UPS & TRAPS (1 active every 8–15s, lasts 10s on map)\n" +
-                "• Positive Buffs (Glowing Orbs): Clone Decoy (allied shooter for 9s), Extra Health (+30 HP), Double Damage (2x shots), Speed Boost, Energy Shield.\n" +
-                "• Hazard Traps (Red/Purple Warning Diamonds): Reverse Controls, Slow Trap, Self-Damage (-22 HP). Both you and the AI contest positive buffs and dodge traps!\n\n" +
+                "• Move: W A S D / Arrows   • Aim: Mouse   • Shoot: Left Click   • Dash: Spacebar (brief invulnerability)   • Pause: Esc   • Mute SFX: M\n\n" +
+                "LIMITED POWER-UPS & RED TRAPS (Max 4 per level • 1 active every 8–15s • 10s map timer)\n" +
+                "• POSITIVE BUFFS (Glowing Green / Blue / Gold Orbs — GRAB THEM!): Clone Decoy (allied shooter for 9s), Extra Health (+30 HP), Double Damage (2x shots), Speed Boost, Energy Shield.\n" +
+                "• NEGATIVE TRAPS (BRIGHT RED Warning Diamonds with ! or X — AVOID THEM!): Reverse Controls, Slow Trap, Self-Damage (-22 HP). Both you and the AI contest positive orbs and dodge RED traps!\n\n" +
                 "SCORING, TOP 5 & FAIR ADAPTIVE AI\n" +
-                "• Score earns +15/hit, +50/positive power-up, +200 x Level on stage clear, and +2 x remaining HP. Top 5 runs are saved locally with your AI playstyle title (Sniper, Aggressive, Dodger, Tactician).\n" +
+                "• Earn +15/hit, +50/positive power-up, +200 x Level on stage clear, and +2 x remaining HP. Top 5 runs save locally with your AI style title (Sniper, Aggressive, Dodger, Tactician).\n" +
                 "• Fair Balance: Level 1 ALWAYS resets AI speed and reaction to baseline on every New Game (even with the same name), and high levels have a strict Difficulty Cap.";
 
             Text helpBody = CreateText(
